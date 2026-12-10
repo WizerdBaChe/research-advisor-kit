@@ -205,7 +205,7 @@ v1.0.0 起就有：
 - **不幫你繞過付費牆**：被政策禁止或遇到反爬蟲的來源，一律列為「沒取到、交給使用者」。政策檔的主機清單是某個時間點的實測，出版商條款會變。
 - **只在 Windows 11 + Python 3.12 實測**（需要 3.12 以上，套件見 `verify/requirements.txt`；不需要 API 金鑰）；macOS 上有外部讀者量到的三項失敗已修正，但修正後沒在 macOS 重跑。本機教科書庫與 Zotero 連接器要用你自己的資料，乾淨環境下教科書工具的自我測試只能回報「無法判定」。
 - **拒絕訊息有兩處原樣保留的瑕疵**：政策檔某一列（以及 `search-sources.md` 的同一段）的依據引文在原環境就被截斷（句中斷在 "through an entitled se"）；拒絕訊息指向的誤判回報工具 `tools/hook-deny-lint/report_fp.py` 沒有隨附。兩者不影響放行／拒絕的判定。
-- **有些文字指向原環境的工具，本 repo 沒有**：`runs.py register` 登記完會去呼叫原環境的「研究關聯圖譜」（人與論文的關係圖，`tools/research-graph/`），研究者系譜格式也建議先查它；本 repo 不出貨這個工具，找不到就略過、登記結果不變，系譜表一律手建（`output-templates.md` §12 的 `rg.py independence` 也一樣）。抽取時「遇到未定義的名稱要先查」這一步原本用原環境的 `tools/term-log/termlog.py`，同樣不隨附，改為手動查、並在交付裡寫明查了什麼或「未查」。完整清單在 `verify/unshipped_paths.txt`。
+- **有些文字指向原環境的工具，本 repo 沒有**：`runs.py register` 登記完會去呼叫原環境的「研究關聯圖譜」（人與論文的關係圖，`tools/research-graph/`），研究者系譜格式也建議先查它；本 repo 不出貨這個工具，找不到就略過、登記結果不變，系譜表一律手建（`output-templates.md` §12 的 `rg.py independence` 也一樣）。抽取時「遇到未定義的名稱要先查」這一步原本用原環境的 `tools/term-log/termlog.py`，同樣不隨附，改為手動查、並在交付裡寫明查了什麼或「未查」。政策檔 patents.google.com 那列的 `owner_tool` 也指向原環境的專利工具（出貨版只留佔位路徑）：改成你自己的工具或刪掉該欄位；顧問提到的「本機統計樞紐」是原作者的私人筆記，沒有就跳過。完整清單在 `verify/unshipped_paths.txt`。
 - 更多限制與人工驗收清單：[`docs/DEVELOPER.md`](docs/DEVELOPER.md#限制)。
 
 ## 作者

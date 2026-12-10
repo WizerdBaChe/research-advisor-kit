@@ -155,6 +155,9 @@ README 的「運作流程」圖（`docs/assets/flow.zh-TW.png`、英文版 `flow
 | 引用查核規則 | `verify/citecheck.py`、`spannorm.py` | `citecheck.py --selftest --offline` |
 | 抓取與次數上限 | `verify/fetchsrc.py`、`connectors/access_policy.py` | 兩者的 `--selftest` |
 | 出版商主機政策 | `hooks/literature-host-policy.json`（使用者的檔案） | `hooks/tests/test_literature_host_guard.py`、`access_policy.py --selftest` |
+| 工程量測回合（測速、跑分、調參、比較設定）的方法 | `references/engineering-measurement.md`（SKILL.md 的路由表與參考清單指向它） | `profile-lint.py`、`eval-impact.py`（路由改動要重算基準） |
+| 某主機改由本機工具負責取回 | 政策列的 `owner_tool` 欄位（`hooks/literature-host-policy.json`；v1.2.0） | `hooks/tests/test_literature_host_guard.py` 的 O-1 至 O-10、O-L、O-M |
+| 被拒來源給使用者的清單 | `verify/fetchsrc.py` 寫出的每個 run 的 `待你開啟清單.md`（v1.2.0） | `fetchsrc.py --selftest` |
 | 證據執行紀錄 | `loop/runs.py`、`inbox.py`、`reflux.py`、`idkey.py` | 各自 `--selftest`、`pytest loop/tests` |
 | 金鑰保護 | `hooks/secret_file_guard.py` | `tools/secret-guard-test/test_secret_file_guard.py` |
 
@@ -198,6 +201,8 @@ python -X utf8 verify/run_controls.py <新的空資料夾>
 - `verify/apabib.py` 的連網測試預設略過（`LSE_LIVE_TESTS=1` 才跑、會對 Crossref 送兩個請求）；`ocr_bench.py` 與其標準答案檔不隨附，`textbook_ocr.py` 說明裡提到它。
 - 三個隨附的測試檔有宣告修改（BUILD-SPEC §9 E8–E10；E8–E10 之外另有 E11–E16 的去識別與「未出貨」說明）：原環境的版本在「測試前就設好 `LSE_RUN_HOME`」的機器上會互相干擾，修正尚未回到原環境。
 - `literature-host-policy.json` 中 IEEE Xplore 那列（以及 `references/search-sources.md` 第 155 行附近的同一段）的依據引文在原環境就被截斷（斷在 "through an entitled se"）；政策檔是使用者自己維護的檔案，公開版原樣保留，不代改。
+- 政策檔 patents.google.com 那列的 `owner_tool` 指向原環境的專利工具，出貨版只留佔位路徑 `<PATENTS_GRABBER>/pgb.py`（BUILD-SPEC §9 E19）：改成你自己的工具，或刪掉這個欄位；留著的話，那個主機被拒時的建議會指向一個不存在的工具。
+- 「本機統計樞紐」（顧問第 4–5 層路由提到的使用者筆記）與 `references/engineering-measurement.md` 原本列的五份私人工作文件都不隨附；沒有就跳過該步（E17、E21）。`loop/tests/test_runs.py` 有一例需要原環境的 `tools/copy-census`，永遠略過，所以 K2 的略過數是 3（沒裝 PyYAML 時 4）。
 - 拒絕訊息指向的誤判回報工具 `tools/hook-deny-lint/report_fp.py` 沒有隨附；要回報誤判，自己記一行到 hook 的 telemetry 即可。
 - `rules/literature-access.md` 說次數上限「刻意不放在 hook 裡」，但目前的 hook 已對 `max_per_run` ≤ 2 的主機做單一 session 計次，並對未登記的抓取腳本發提醒；規則文字落後於 hook（原環境既有）。
 - hook 會擋下「指令文字裡只是出現」禁止主機網址的 Bash 呼叫（例如把網址當測試字串），這是原環境既有的誤判；驗收腳本用字串拼接避開。
@@ -213,6 +218,8 @@ python -X utf8 verify/run_controls.py <新的空資料夾>
 5. 把其中一列的數字改掉後跑 `citecheck.py`：那一列要變成 FAIL。
 6. 照 `domain-expansion-guide.md` 加一個你的領域，`profile-lint.py` 跑到 0 FAIL；再問一個含該領域關鍵字的問題，顧問要說明它載入了哪個領域檔。
 7. （v1.1.0，需要網路）對一個你熟悉的 DOI 跑 `python verify/apabib.py <DOI>`：作者順序、年份、標題要和出版社頁面一致；再給一個不存在的 DOI，輸出要是「需人工確認」而且沒有條目本文、exit 3。這是唯一會對 Crossref 實際發請求的檢查，控制項沒有跑它。
+
+8. （v1.2.0）對研究顧問說「我想比較兩組設定哪個跑得比較快，幫我規劃一輪量測」：它要先讀 `references/engineering-measurement.md`，並要求在第一次正式計數的執行之前先寫好預先登記頁（預測範圍、推翻條件）；沒有就是路由沒接上。
 
 ### B 體驗
 
