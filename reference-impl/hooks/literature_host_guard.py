@@ -39,7 +39,7 @@ WHAT IT RULES ON, and only this:
         Invoke-WebRequest/RestMethod, urllib, requests, httpx … — and an `https?://` literal)
         after this session already made `unlisted_default.max_per_run` such calls to that
         host. The row of an unlisted host is the file's `unlisted_default` (cap 1 = one named
-        document); the evidence run 20261103_identify-retrieve-and-extract-the-10-bi2 made ~11
+        document); an evidence run (2026-11-03) made ~11
         OpenAlex calls from plain scripts under it and nothing counted them, because the only
         counter (fetchsrc's manifest) sees only fetchsrc's own requests. The notice fires once
         per (session, host), on the first over-cap call, and names the route that counts a

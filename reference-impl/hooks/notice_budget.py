@@ -3,8 +3,8 @@ r"""Notice budget: one injected notice per hook per session (library, not a regi
 STATUS: LIVE since 2026-10-12 (WC-11b, user ruling R-17 = budget B, at the recommended
 value; replay in reports/harness-healthcheck-2026-10-12/notice-budget-replay.md).
 
-WHY. 28 days of transcripts showed 2,272 hook notices over 385 main sessions: mean 5.90
-per session, p90 16, max 37, 126 sessions above 6, each notice carrying a fixed ~320 B of
+WHY. About a month of transcripts on the origin install showed roughly 2,300 hook notices over roughly 390
+main sessions: a mean near 6 per session, a p90 of 16, a maximum near 40, each notice carrying a fixed ~320 B of
 self-identification and receipt on top of its content. A notice is read by an agent that
 cannot tell it from injected text, so every repeat inside one session is cost without a
 new fact. Budget B, ruled 2026-10-12: each notice-emitting hook injects ONCE per session;
@@ -31,8 +31,8 @@ different fact about the call (user ruling 2026-12-06, notice review sheet item 
 `handoff_snapshot:<band>`; subagent_retrieval_brief is delivered into a fresh context per
 subagent: `subagent_retrieval_brief:<agent_id>`; dev_mod_notice is once per mod folder:
 `dev_mod_notice:<normcased mod root>`; prompt_path_route is once per routed project:
-`prompt_path_route:<slug>`; lab_skill_sync_notice is once per lab-skill pair (user ruling
-2026-12-01, sheet labsync-creative S4): `lab_skill_sync_notice:<pair id>`; home_uncommitted_notice is once per distinct set of
+`prompt_path_route:<slug>`; skill_sync_notice is once per skill pair (user ruling
+2026-12-01): `skill_sync_notice:<pair id>`; home_uncommitted_notice is once per distinct set of
 uncommitted home paths, since a changed set at close-out is a new fact:
 `home_uncommitted_notice:<set hash>` (proposal_status_notice likewise, per distinct set of
 WARN lines on a written proposal: `proposal_status_notice:<warn-set hash>`; project_untracked_notice likewise, per distinct set of

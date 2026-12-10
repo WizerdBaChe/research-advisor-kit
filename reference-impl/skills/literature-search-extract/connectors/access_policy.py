@@ -27,8 +27,7 @@ scholarly APIs). A missing file must never read as "everything allowed".
 
 THE PER-RUN COUNT IS SHARED ACROSS SURFACES (2026-11-03, G10). `max_per_run` used to be counted
 only from `sources/manifest.json`, i.e. only for requests `verify/fetchsrc.py` itself made; a plain
-`python -c` / curl call to the same host never reached it (evidence run 20261103_identify-retrieve-
-and-extract-the-10-bi2: ~11 OpenAlex calls under an unlisted cap of 1). `run_usage(run)` now adds the
+`python -c` / curl call to the same host never reached it (an evidence run, 2026-11-03: ~11 OpenAlex calls under an unlisted cap of 1). `run_usage(run)` now adds the
 run's own call log `<run>/sources/host-calls.jsonl`, which any script surface appends to with
 `--check --run <run> --record` (or `gate()`), and fetchsrc reads the same sum before it fetches. A
 caller must pass the run: a script has no other way to be attributed to one (the PreToolUse hook

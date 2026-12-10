@@ -345,8 +345,8 @@ def deny(reason: str) -> None:
 # closed git form is tested after this blanking and inherits it. Refusing such
 # bodies would also deny the common `-m "$(cat <<'EOF' ... EOF)"` commit form
 # whenever its text names a credential file. Accepted 2026-11-20 on the user's
-# benefit-against-cost criterion (references/user-spectrum/voice.md): over
-# 164,736 recorded shell calls the shape occurred once, a prose mention, never
+# benefit-against-cost criterion (the owner's own criterion note, not shipped): over
+# many thousands of recorded shell calls the shape occurred once, a prose mention, never
 # a read. Reopen on the first observed read through a message body.
 # Everything else still denies. The three FPs are now the must-pass floor in
 # tools/secret-guard-test/, so a future re-tightening cannot silently undo this.

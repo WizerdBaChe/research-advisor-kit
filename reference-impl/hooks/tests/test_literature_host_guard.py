@@ -519,8 +519,11 @@ check_that("O-M the same call with owner_tool REMOVED from the row prints no own
 if live is not None:
     prow = guard.row_for("patents.google.com", live) or {}
     otext = guard.owner_tool(prow)
-    check_that("O-L the live patents.google.com row names pgb lookup", "pgb.py\" lookup" in otext,
-               f"owner_tool={otext[:80]!r}")
+    if "<PATENTS_GRABBER>/pgb.py" in otext:   # public kit: only while the row still carries the shipped placeholder
+        check_that("O-L the live patents.google.com row names pgb lookup", "pgb.py\" lookup" in otext,
+                   f"owner_tool={otext[:80]!r}")
+    else:
+        print(f"note O-L skipped: the patents.google.com row no longer carries the shipped placeholder (adapted: owner_tool={otext[:60]!r})")
     # (the origin prints here whether the named tool exists on its machine; the public kit ships no such tool)
 
 before = (LIVE_LOG.stat().st_size if LIVE_LOG.exists() else -1, LIVE_RECEIPTS.stat().st_size if LIVE_RECEIPTS.exists() else -1)
