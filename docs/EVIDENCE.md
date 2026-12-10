@@ -16,11 +16,10 @@ v1.0.1 以前 K1a、K6 會去讀機器上已安裝的政策檔，所以在「沒
 v1.2.0 的紀錄（`verify/fresh_clone_run.txt`）是全新 clone、`HOME`／`USERPROFILE`／`CLAUDE_CONFIG_DIR` 都指到空資料夾跑的，共五次，皆為 19/19、各有兩行 UNDT。
 **與 v1.1.0 紀錄的差別（說清楚）：** 這次用本機 Python 3.12.7 與它已裝的套件（PyMuPDF、PyYAML 都在），沒有另建「只裝 `requirements.txt`」的最小 venv，因為建 venv 要用 pip 連網下載，而這次執行不做驗收控制以外的網路呼叫；所以這次紀錄沒有 `pip freeze`，也沒有「只有 requirements」那一次。v1.1.0 的那組（K1k 87 例、K2 76 passed／3 skipped 等）留在 git 歷史與 `v1.1.0` tag。
 (1) 沒封鎖：K1k 112 例、K2 78 passed／3 skipped；
-(2) 以 `block_imports.py` 封鎖 PyMuPDF（先 `--probe`，兩行都印）：K1k 仍是 112 例。**原因是 K1 的各個 `--selftest` 以 `-I` 啟動，`-I` 忽略 `PYTHONPATH`，這個封鎖到不了它們**，所以這一次並沒有走到「沒有 PyMuPDF」那一支（block_imports 自己的說明也寫了這個限制）；
-(3) 因此另用一個帶 `sitecustomize` 的 venv（`--system-site-packages`，封鎖 `fitz`／`pymupdf`，`-I` 下 probe 也印出 BLOCKED）重跑：K1k 92 例（48 must-pass／44 must-fail）並註明略過頁指標案例，K2 78 passed／3 skipped；
-(4) 封鎖 yaml：K2 77 passed／4 skipped（有一例需要 yaml，被略過而不是失敗）；
-(5) 封鎖 rapidocr、cv2、numpy、PIL（probe 四個名字都 BLOCKED）：結果與 (1) 相同。**這一次對 OCR 路徑是空轉**：沒有任何控制項執行 OCR，所以它只說明「封鎖這些不改變任何結果」，不是 OCR 被執行過。
-clone 的是 `main` 的 `ed71f8f`；其後的提交只有文件與這兩個紀錄檔（`reference-impl/` 與 `verify/run_controls.py` 沒變）。`verify/controls_run.txt` 就是 (1) 那次的輸出；檔內路徑已改寫成 `<empty-home>`。
+(2) 以 `block_imports.py --venv` 封鎖 PyMuPDF（`--venv` 會建一個 `--system-site-packages` 的暫時 venv，在它的 site-packages 放 `sitecustomize`，所以連 `python -I` 的子行程也封得到；`--probe` 每個名字印兩行，含「`(-I child)`」那行，全部讀到 BLOCKED）：K1k 92 例（48 must-pass／44 must-fail）並註明略過頁指標案例，K2 78 passed／3 skipped（先前以 `PYTHONPATH` 封鎖的做法到不了 `-I` 子行程，K1k 仍是 112 例，已棄用，不再記錄）；
+(3) 封鎖 yaml（同樣 `--venv`）：K2 77 passed／4 skipped（有一例需要 yaml，被略過而不是失敗）；
+(4) 封鎖 rapidocr、cv2、numpy、PIL（probe 四個名字、兩行都 BLOCKED）：結果與 (1) 相同。**這一次對 OCR 路徑是空轉**：沒有任何控制項執行 OCR，所以它只說明「封鎖這些不改變任何結果」，不是 OCR 被執行過。
+clone 的是 `main` 的 `9e6f8b3`；其後的提交只有文件與這兩個紀錄檔（`reference-impl/` 與 `verify/run_controls.py` 沒變）。`verify/controls_run.txt` 就是 (1) 那次的輸出；檔內路徑已改寫成 `<empty-home>`。
 
 **驗收控制（`verify/controls_run.txt`）：19 of 19 ok，2 undetermined（不計入）。** 每一行都印出實際斷言的值：
 
