@@ -48,4 +48,4 @@ origin: a research-project literature wave 2026-09-10 (a VPN made four paywalled
 
 - **A fetch helper a project keeps prints, per source, the host, the route taken and the HTTP status,** so a paywall reads differently from an absence and a challenge from a 404; "no source found" for a target whose only host answered 403 misreports a routing outcome as an evidentiary one.
 - **`fetchsrc.py` is the one fetch command a wave's brief names** (`ops/20-dispatch.md` §4a): it checks the host policy before every request, keeps per-host and per-run caps and prints `HAND-TO-USER:` itself. A brief that excludes the checked route instead of naming it sends the worker to an uncapped hand-written fetcher (L-075).
-- **The caps are deliberately not in `literature_host_guard`** (no run to count in). Promotion trigger: L-075 at `hits: 3` moves this to an end-of-subagent notice (`ops/40-maintenance.md` §2a).
+- **The caps are deliberately not in `literature_host_guard`** (no run to count in). The dispatch side is enforced by `hooks/dispatch_fetch_route_guard.py` (L-075).

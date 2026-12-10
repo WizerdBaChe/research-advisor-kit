@@ -26,7 +26,7 @@ import secrets
 import sys
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8")
+getattr(sys.stdout, "reconfigure", lambda **_: None)(encoding="utf-8")   # a test may have swapped in a StringIO
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import idkey  # noqa: E402

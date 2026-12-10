@@ -26,6 +26,19 @@ TEMPLATES ARE NOT SECRETS: `.env.example` / `.env.sample` / `.env.template`
 pass — they are the documented way to learn WHICH variables a connector needs
 without learning their values.
 
+CREDENTIAL DROP POINT (design concept, 2026-11-20, member-platform O-1). Every
+project on this machine follows one convention for credentials:
+- A credential VALUE that a program reads goes into `.env`. A `.env.example` template documents which names are needed.
+- A whole credential FILE goes into the project's `.secrets/` folder, as downloaded. Examples: a Google OAuth client download (`client_secret_<id>...json`), a service-account key.
+- Both are gitignored. The new-repo template `tools/asset-protection/gitignore.template` carries the `.secrets/` block.
+- This guard denies any read of both, and any command that names them.
+- The owner places the file. A program that needs it finds the file itself (glob inside the folder) and reports only presence, length or an identity check. The agent never puts the path on a command line.
+- Glob stays allowed, so the agent can confirm the file exists by its name.
+
+Why one folder and not more names: each new name shape this guard must
+recognise is a new regex edge (four review rounds on 2026-11-20), while a
+folder name is one token.
+
 THE COMPLIANT PATH the deny message must always name: run the connector's own
 probe (`skills/literature-search-extract/connectors/probe.py`), which loads the
 credential itself and reports presence/length/liveness without ever printing a
@@ -130,6 +143,63 @@ glob read of a credential is OBSERVED (review-when below). Not cleared
 because not observed: positive `find -name` listings, Select-String patterns.
 Next FP: append here, and narrow again only with the whole floor still green.
 
+NAME-ANCHORED MATCH (2026-11-20, after four review rounds in one day on the
+path-start boundary set). Before: a match began at a boundary character, ran
+through a directory character class and then met the name, so every character
+a path can start with or contain (`$ ( ) [ ] @ % { }`, six commits) was one
+more edit to the same two sets, and each edit was a deny-direction decision.
+Now: a credential name begins where no name character (`[\w.-]`) precedes it,
+and that alone denies. Context is read only where something PASSES: the two
+exemptions (remote URL fragment, `*` before the name), KEY_BRANCH, and the
+strips that run before the scan (message bodies, name patterns) and the closed
+whole-command pass for a metadata-only git query (METADATA_ONLY_GIT). A missing fragment-start character over-denies; what a pass
+rule can hide is listed as residue below, not claimed to be nothing.
+Considered and not used:
+splitting the command into shell words with `_lib/shellwords` first — a path
+inside a quoted code argument (`python -c "open('…')"`) is not a shell word.
+Measured on the build before (0f048c1c): `curl -F f=@<name>`, `Get-Content(<name>)`,
+`git show HEAD:<name>`, a folder name holding `#` all passed. Backtest over
+223,789 recorded Bash/PowerShell/Read/Grep calls: denied 100 before, 100 after;
+4 newly denied (three backticked mentions in heredoc prose, one `dir\\x.key`
+path in prose — the blunt mention boundary above), 4 newly passed (grep
+patterns holding an escaped `os\.environ`); no recorded read changed verdict.
+After the review fixes of the same day (`?` no glob mark, git statement
+blanked not skipped, short-stem key after a separator; 223,891 calls): 102
+before, 114 after, the same 4 newly passed, 16 newly denied = the 4 above +
+11 commands that also ran a metadata-only git statement (one a real read of a
+production dotenv file through grep, one a Select-String name pattern over
+`git ls-files`, the rest echo labels and prose naming the file) + 1 prose
+`F.j4/F.key`. The Grep glob change is not in this figure (the predicate reads
+path only).
+
+ACCEPTED RESIDUE (each is decided; a review reports a NEW class, not these):
+  R1  a `*` earlier in the same fragment passes the name, even when it feeds
+      a reader (user ruling 2026-10-04, review-when below). The mark is the
+      character, not a parsed glob, so `${a[*]}/<name>` passes too. `?` is
+      NOT a mark since the 2026-11-20 review: `\\?\C:\…` and `${V:?}/…` hold one.
+  R2  KEY_BRANCH: a `.key` name led by anything but a fragment start or a path
+      separator passes (`@server.key`, `HEAD:server.key`, `$dir.key`): the token is a
+      property access far more often than a file. Leak direction, accepted on
+      the backtest above; narrow on the first observed read of that shape.
+  R3  a `(` straight after punctuation inside a remote URL opens a fragment, so
+      `https://h/:(/<name>` denies. Safe direction.
+  R4  a credential name mentioned in prose outside `-m` denies (FP-1/FP-9
+      class); file content goes through Write.
+  R5  obfuscation is outside the model: the guard stops the tempted, direct
+      read, not an adversary building the name from pieces.
+  R6  a name beginning `.environ` (`.environ`, `.environment`) is not gated:
+      it is a code member, and no tool on this machine keeps credentials under
+      it. A file so named would pass; add the name when one is observed.
+  R7  a Grep content-mode glob broad enough to take ordinary files too
+      (`*.json`, `**/*`) is not gated, as a directory `path` is not; only a
+      glob aimed at a credential name is (glob_selects_credential).
+  R8  a reader inside a double-quoted `-m` body (`$(...)`, backtick) is not
+      scanned; never observed as a read (see the note above MESSAGE_BODY).
+SEVERITY BY DIRECTION, for a review of this file: a local credential path that
+passes and is not R1/R2/R5/R6/R7/R8 is a BLOCKER; a call that reads nothing and is
+denied is logged under OBSERVED FALSE POSITIVES and narrowed at its trigger,
+never fixed per instance.
+
 Fail-open on malformed input; deny is the only non-silent path.
 review-when: a connector is registered whose credential file does not match
 these patterns (add it to SECRET_TOKEN below — the single edit point), or
@@ -144,10 +214,17 @@ Proof-of-life: `python tools/secret-guard-test/test_secret_file_guard.py`
 pass 2 added 14 and 9, the property-2 masking fix P2-1 added 10 and 3, narrowing
 pass 3 added 7 and 4; the main build blocks 3 of pass 3's must-pass cases, and pass 3's
 first draft leaked `C://x/.env`, `D://x/.env`, `~/.dataset.key` — review 2026-11-09).
+Contract suite: `python hooks/tests/test_secret_file_guard.py` (168 checks; 33
+of them fail on 0f048c1c, the scaling check at 14 s against a 5 s limit). Rung 2: `python
+hooks/tests/test_secret_file_guard_properties.py` — a local credential path
+denies whatever leads it, URL / template / glob pass, and this build denies all
+that 0f048c1c denied; its controls run in the same invocation.
 """
 import json
 import re
 import sys
+from bisect import bisect_right
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 try:                       # receipt + misfire exit (rules/hook-deny-message.md)
@@ -160,16 +237,19 @@ except Exception:           # a guard must not stop guarding if telemetry breaks
 # A filename shape that means "this file holds a live credential".
 # Anchored so it only fires on path-like occurrences, never on `$env:TEMP`,
 # `conda env`, or `dict.keys()`.
+#
+# NAME-ANCHORED since 2026-11-20 (see NAME-ANCHORED MATCH in the docstring). The
+# deny rests on one fact: a credential name begins where no name character
+# (`[\w.-]`) precedes it. Which character that is (`/`, `$`, `(`, `@`, `:`, a
+# quote, a space) no longer matters, so there is no directory character class
+# to keep complete. The lookahead makes every name start a candidate, even one
+# inside a longer match.
 SECRET_TOKEN = re.compile(
-    r"""(?:^|[\s"'=<>|(,;&])            # start, or a shell/arg boundary
-        # A remote URL path (`https://host/.env`) names a page, not a local file
-        # (FP-11, narrowing pass 3, user ruling 2026-11-09). `file://` stays gated:
-        # curl reads a local file through it.
-        # A scheme has 2+ chars: `C://x/.env` is a drive path with a doubled slash, still gated.
-        (?!(?!file:)[A-Za-z][\w+.-]+://)
-        (?:[~\w.\\/:+-]*[\\/])?         # optional leading directory part (~ incl.)
-        (
-            \.env(?!\.(?:example|sample|template)\b)[\w.-]*
+    r"""(?<![\w.-])(?=(
+            # `.environ` / `.environment` are code members (`__import__('os').environ`,
+            # a jq `.environment` field), never a credential convention; left out
+            # 2026-11-20 at 7 backtest hits once `)` and `+` could precede a name.
+            \.env(?!iron)(?!\.(?:example|sample|template)\b)[\w.-]*
           | [\w.-]*\.(?:pem|p12|pfx|jks|keystore)
           # `.key` needs a stem of 3+ chars OR a path separator before it.
           # Narrowed 2026-08-27 (FP-3): a bare `[\w.-]*\.key` matched the SQL
@@ -177,16 +257,50 @@ SECRET_TOKEN = re.compile(
           # `server.key` / `client.key` / `certs/x.key`, never one letter.
           # Narrowed 2026-11-09 (FP-7/10/12, pass 3): the JS property access
           # `<obj>.dataset.key` is not a file; a bare `dataset.key` still is.
-          | [\w.-]{3,}(?<!\w\.dataset)\.key
+          # KEY_BRANCH: `.key` is also the commonest property name in code, so
+          # this one branch keeps a context condition (see credential_name).
+          # The "OR a path separator" half was in this comment but not in the
+          # pattern until 2026-11-20: `pki/ca.key` passed.
+          | (?P<key>(?:[\w.-]{3,}|(?<=[\\/])[\w.-]{1,2})(?<!\w\.dataset)\.key)
           | credentials?\.json
           | secrets?\.json
           | token\.json
+          # Google Cloud's OAuth client download is named
+          # client_secret_<id>.apps.googleusercontent.com.json (added 2026-11-20).
+          # A stem prefix (`prod-client_secret.json`) and the duplicate suffixes
+          # of Chrome (` (1)`) and Explorer (` - Copy`, ` - Copy (2)`) are
+          # allowed; the name never crosses other whitespace, so prose naming
+          # client_secret and a later x.json passes. macOS's bare ` 2` suffix is
+          # left out: it would also catch `grep client_secret 2.json`.
+          # The lookahead plus backreference commits to the FIRST `client_secret`
+          # in the name (a `.json` after a later one is after the first too), so
+          # a long run of the stem is scanned once, not once per repeat.
+          | (?=(?P<oauth>[\w.-]*?client_secret))(?P=oauth)
+            [\w.-]*(?:[ ]\(\d+\)|[ ]-[ ]Copy(?:[ ]\(\d+\))?)?\.json
+          # A project-local `.secrets/` folder holds files the owner drops in
+          # for programs to use; the folder name itself is the credential mark.
+          # Templates and detect-secrets' `.secrets.baseline` are not secrets.
+          | \.secrets(?!\.(?:example|sample|template|baseline)(?![\w.-]))
           | id_rsa[\w.]*
           | id_ed25519[\w.]*
-        )
-        \b""",
+        )\b)""",
     re.VERBOSE | re.IGNORECASE,
 )
+
+# Context for the PASS exemptions. A character missing from FRAGMENT_START
+# makes a fragment longer, so a scheme or `*` at its head covers more: see R1
+# and R5 in the docstring for what that can pass.
+# A fragment starts after one of these. `(` counts only when no word char, slash
+# or `(` precedes it: the `(` inside `https://h/a(v1)/.env` stays in its URL.
+FRAGMENT_START = re.compile(r"""[\s"'=<>|,;&]|(?<![\w/\\(])\(""")
+# A remote URL path (`https://host/.env`) names a page, not a local file (FP-11,
+# narrowing pass 3, user ruling 2026-11-09). `file://` stays gated: curl reads a
+# local file through it. A scheme has 2+ chars: `C://x/.env` is a drive path.
+REMOTE_URL = re.compile(r"(?!file:)[A-Za-z][\w+.-]+://", re.IGNORECASE)
+# A glob before the name (`*.pem`, `**/.env`) names no one file; left ungated by
+# user ruling 2026-10-04 (names-only listings), residue R1. Not `?`: it also
+# sits in `\\?\C:\…` and `${V:?}`, neither a glob (review 2026-11-20).
+GLOB_CHARS = "*"
 
 # Escape hatch, same contract as dangerous_command_guard / model_cap_guard: the
 # orchestrator may add this marker ONLY after the user approved that specific
@@ -224,10 +338,28 @@ def deny(reason: str) -> None:
 # because in both the credential name is being TALKED ABOUT, not read:
 #   FP-1  a commit/tag message body — prose about the boundary is not a read
 #   FP-2  git subcommands that resolve names and cannot print file contents
+#         (since 2026-11-20 a closed whole-command pass, nothing stripped)
+# ACCEPTED RESIDUE R8 (final review 2026-11-20, older than that round):
+# a double-quoted body is blanked even when it holds `$(...)` or a backtick,
+# which the shell RUNS, so a reader inside a message body is not scanned. The
+# closed git form is tested after this blanking and inherits it. Refusing such
+# bodies would also deny the common `-m "$(cat <<'EOF' ... EOF)"` commit form
+# whenever its text names a credential file. Accepted 2026-11-20 on the user's
+# benefit-against-cost criterion (references/user-spectrum/voice.md): over
+# 164,736 recorded shell calls the shape occurred once, a prose mention, never
+# a read. Reopen on the first observed read through a message body.
 # Everything else still denies. The three FPs are now the must-pass floor in
 # tools/secret-guard-test/, so a future re-tightening cannot silently undo this.
 MESSAGE_BODY = re.compile(r"""(-m|--message)\s+("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""")
-METADATA_ONLY_GIT = re.compile(r"\bgit\s+(check-ignore|check-attr|ls-files)\b")
+# A CLOSED form: the whole command is one such statement and holds no character
+# that chains, nests, substitutes or redirects. Nothing is ever blanked. Until
+# 2026-11-20 one such subcommand anywhere switched property 1 off for the whole
+# command (`git ls-files | head; cat <name>` passed); two attempts that blanked
+# only "the statement's span" each left a reader inside the span (`$(cat <name>)`
+# as an operand, `< <name>`), because where a statement ends is a parse this
+# guard does not have. A query chained to anything else is scanned whole, and
+# denies if it names a credential file: run the query as its own call.
+METADATA_ONLY_GIT = re.compile(r"\s*git\s+(?:check-ignore|check-attr|ls-files)\b[^|;&\n<>$`(){}]*")
 
 # Narrowing pass 2026-10-04, at FP-5. FP-4, FP-5 and FP-8 shared one shape:
 # the credential name was a PATTERN over names or lines (a -notmatch exclusion
@@ -454,10 +586,109 @@ def hit(text: str) -> str | None:
     if not text:
         return None
     scanned = MESSAGE_BODY.sub(" ", text)
-    if METADATA_ONLY_GIT.search(scanned):
+    if METADATA_ONLY_GIT.fullmatch(scanned):
         return None
-    m = SECRET_TOKEN.search(scanned)
-    return m.group(1) if m else None
+    return credential_name(scanned)
+
+
+# A glob is judged by what it can SELECT, never by one rewrite of its wildcards
+# (the first draft replaced `*` with `/` and missed `*.key`, `token*.json` and
+# `*.{pem,key}`; delta review 2026-11-20). One name per gated class stands for
+# the class; the contract suite checks each witness denies and each ordinary
+# name passes, so neither list can drift from SECRET_TOKEN unseen.
+CREDENTIAL_WITNESSES = (
+    ".env", ".env.local", ".envrc", "server.pem", "store.p12", "store.pfx", "release.jks",
+    "debug.keystore", "server.key", "credentials.json", "credential.json", "secrets.json",
+    "secret.json", "token.json", "client_secret.json", "client_secret_1.apps.googleusercontent.com.json",
+    ".secrets", "id_rsa", "id_rsa.pub", "id_ed25519", "id_ed25519.pub",
+)
+ORDINARY_WITNESSES = (
+    "package.json", "data.json", "settings.json", "main.py", "index.ts", "app.js", "README.md",
+    "notes.txt", "config.yaml", "page.html", "Makefile", ".gitignore", ".editorconfig",
+)   # no template name here: `.en*` would then count as broad and pass (second review)
+_BRACES = re.compile(r"\{([^{}]*)\}")
+# A glob past these bounds is denied, not judged in part: a cap that stopped
+# expanding and judged what it had would pass the unexpanded rest.
+GLOB_JUDGE_MAX_CHARS = 2000
+GLOB_JUDGE_MAX_FORMS = 256
+UNJUDGED_GLOB = "more brace forms than this guard judges"
+
+
+def glob_selects_credential(glob: str) -> str | None:
+    """The credential name a file-selecting glob is aimed at, else None.
+
+    The value is split into its patterns as the tool splits it, exclusions
+    (`!…`) dropped, brace lists expanded. A pattern is aimed at a credential
+    when (a) with its wildcards removed it still spells a credential name
+    (`.env`, `**/.env*`, `.secrets/**`), or (b) one of its path parts holding
+    a wildcard matches a credential witness and no ordinary witness (`*.key`,
+    `token*.json`, `id_rs?`, `.en*`, `.secre*/**`). A selector broad enough to
+    take ordinary files too (`*.json`, `.*`, `**/*`) is not gated, as a
+    directory `path` is not: residue R7. A glob too large to expand is denied.
+    """
+    if len(glob) > GLOB_JUDGE_MAX_CHARS:
+        return UNJUDGED_GLOB
+    # The Grep tool takes several patterns in one value: split on whitespace,
+    # then on commas outside braces (probed 2026-11-20). A `!` piece excludes;
+    # alone it selects nothing, so it is never what the glob is aimed at.
+    pieces = []
+    for word in glob.split():
+        depth, cur = 0, ""
+        for ch in word:
+            depth += (ch == "{") - (ch == "}" and depth > 0)
+            if ch == "," and depth == 0:
+                pieces.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        pieces.append(cur)
+    todo, done = [p for p in pieces if p and not p.startswith("!")], []
+    while todo:                                        # brace lists, innermost first
+        if len(todo) + len(done) > GLOB_JUDGE_MAX_FORMS:
+            return UNJUDGED_GLOB                       # never judged in part
+        g = todo.pop()
+        m = _BRACES.search(g)
+        if not m:
+            done.append(g)
+            continue
+        todo.extend(g[:m.start()] + alt + g[m.end():] for alt in m.group(1).split(","))
+    for g in done:
+        literal = credential_name(" " + g.replace("*", "").replace("?", ""))
+        if literal:
+            return literal
+        for part in re.split(r"[\\/]", g.lower()):     # a wildcard may sit in a folder name
+            if not part or not any(c in part for c in "*?["):
+                continue
+            hits = [w for w in CREDENTIAL_WITNESSES if fnmatchcase(w.lower(), part)]
+            if hits and not any(fnmatchcase(w.lower(), part) for w in ORDINARY_WITNESSES):
+                return hits[0]
+    return None
+
+
+def credential_name(text: str) -> str | None:
+    """The first credential name in `text` that no exemption covers, else None."""
+    starts, verdicts = None, {}
+    for m in SECRET_TOKEN.finditer(text):
+        if starts is None:                 # built once, and only when a name is present
+            starts = [0] + [f.end() for f in FRAGMENT_START.finditer(text)]
+        i = bisect_right(starts, m.start()) - 1
+        if i not in verdicts:              # one scan per fragment: linear on any input
+            s = starts[i]
+            frag = text[s:starts[i + 1]] if i + 1 < len(starts) else text[s:]
+            globs = [g for g in (frag.find(c) for c in GLOB_CHARS) if g >= 0]
+            verdicts[i] = (REMOTE_URL.match(frag) is not None,
+                           s + min(globs) if globs else len(text))
+        remote, first_glob = verdicts[i]
+        if remote or first_glob < m.start():
+            continue
+        # KEY_BRANCH: `(item.key)`, `{side.key}`, `:.info.key`, `$e.Key` are
+        # member accesses (8 of 21 newly denied calls in the 2026-11-20 backtest,
+        # no real read among them). A `.key` name counts only as a whole
+        # fragment or after a path separator: residue R2.
+        if m.group("key") and m.start() != starts[i] and text[m.start() - 1] not in "/\\":
+            continue
+        return m.group(1)
+    return None
 
 
 def main() -> None:
@@ -488,6 +719,20 @@ def main() -> None:
                  + _receipt("secret_file_guard", tool=tool, matched=name)
                  + _fp("secret_file_guard"))
         if tool == "Grep" and tool_input.get("output_mode") == "content":
+            # The `glob` parameter selects the files whose lines content mode
+            # prints, so it is a read operand like `path` (unscanned until
+            # 2026-11-20). Here a glob feeds a reader by construction, which
+            # residue R1 (names-only listings) is not about.
+            selected = glob_selects_credential(str(tool_input.get("glob") or ""))
+            if selected:
+                deny(f"Grep denied by secret_file_guard, a local PreToolUse hook "
+                     f"(not file or page content). Its glob selects {selected}, "
+                     f"which matches the credential-name pattern this guard "
+                     f"gates, and content mode would print the matching lines. "
+                     f"Use output_mode files_with_matches or count instead. "
+                     f"{COMPLIANT_PATH}"
+                     + _receipt("secret_file_guard", tool=tool, matched=selected)
+                     + _fp("secret_file_guard"))
             where = " ".join(str(tool_input.get(k) or "") for k in ("path", "glob", "type"))
             if CRED_KEY.search(str(tool_input.get("pattern") or "")):
                 m = CONFIG_SHAPED.search(where)

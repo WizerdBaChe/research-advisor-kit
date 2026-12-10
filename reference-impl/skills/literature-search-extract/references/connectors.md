@@ -56,7 +56,7 @@ reads the same file, so the skill and the harness cannot disagree); this skill o
 python ../connectors/access_policy.py --url <u> [--surface script|webfetch|browser_headless|browser_user] --check
 python ../connectors/access_policy.py --host ieeexplore.ieee.org
 python ../connectors/access_policy.py --url <u> --surface script --check --run <run folder> --record   # count a script call against a run
-python ../connectors/access_policy.py --selftest        # 27 cases, 10 must-allow / 17 must-refuse (measured 2026-11-03; re-take: this command)
+python ../connectors/access_policy.py --selftest        # 30 cases, 11 must-allow / 19 must-refuse (measured 2026-11-26; re-take: this command)
 ```
 
 Five classes, and what each means for P2: `open` (any listed surface, full text may be

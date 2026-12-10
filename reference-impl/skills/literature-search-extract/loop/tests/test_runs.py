@@ -303,6 +303,78 @@ class TestRegistryAndBridge(TempHome):
         rules = {r for s, r, _ in runs.check_registry() if s == "FAIL"}
         self.assertIn("R3", rules)
 
+    def test_bridge_check_on_a_skill_tree_is_two_sided(self):
+        """bridge-check --dir: the commit-time gate's verdict (tools/copy-census rows.toml R35)."""
+        import io
+        import re
+        import contextlib
+        home = runs.SKILL_DIR.parents[1]
+        census = home / "tools" / "copy-census"
+        if not (census / "rows.toml").is_file():
+            self.skipTest("no tools/copy-census beside this skill (the row lives in the home tree)")
+        sys.path.insert(0, str(census))
+        self.addCleanup(sys.path.remove, str(census))
+        import copies                                   # the row's stale_line, read from its one home
+        row = next(d for d in copies.derived_rows(copies.load_rows(str(home / "tools/copy-census/rows.toml")))
+                   if "bridge-check" in d["check"])
+        tree = self.tmp / "tree"
+        (tree / "consumers").mkdir(parents=True)
+        (tree / "references").mkdir()
+        registry, bridge = tree / "consumers" / "registry.json", tree / "references" / "bridge.md"
+        shutil.copy(self.reg, registry)
+        os.environ["LSE_REGISTRY_PATH"] = str(registry)
+        os.environ["LSE_BRIDGE_PATH"] = str(bridge)
+
+        def verdict():
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = runs.cmd_bridge_check(ns(dir=str(tree)))
+            return rc, [l for l in buf.getvalue().splitlines() if re.search(row["stale_line"], l)]
+
+        self.assertEqual(verdict(), (0, []))                       # bridge not rendered: WARN, nothing stale
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(runs.cmd_bridge(ns()), 0)
+        self.assertEqual(verdict(), (0, []))                       # fresh
+        registry.write_bytes(registry.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(verdict(), (0, []))                       # CRLF on disk, LF in the index: same sha
+        reg = json.loads(registry.read_text(encoding="utf-8"))
+        reg["consumers"][0]["why_it_matters_here"] += " (edited)"
+        registry.write_text(json.dumps(reg, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.assertEqual(verdict()[0], 1)                          # stale: exit 1 ...
+        self.assertEqual(len(verdict()[1]), 1)                     # ... and one line the row's stale_line matches
+        stamped = bridge.read_text(encoding="utf-8")
+        bridge.write_text(re.sub(r"<!-- generated-from:.*?-->", "", stamped), encoding="utf-8")
+        self.assertEqual((verdict()[0], len(verdict()[1])), (1, 1))  # no stamp: cannot be fresh
+        registry.unlink()
+        self.assertEqual((verdict()[0], len(verdict()[1])), (1, 1))  # registry gone, bridge there: stale
+        bridge.unlink()
+        self.assertEqual(verdict(), (2, []))                       # not a skill tree: undetermined, no stale line
+
+
+class RelatedWikilink(unittest.TestCase):
+    """2026-11-28: a bare `[[run-id]]` matches only an alias and does not open in Obsidian (kv-lint KV-4,
+    calibrated against `obsidian unresolved`). Asserted value: the rendered link text per related id
+    (old build: `[[<id>]]` for all three)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="lse-rel-"))
+        (self.tmp / "Acc2020_x").mkdir()
+        (self.tmp / "Acc2020_x" / "Acc2020_x_keypoint.md").write_text("x", encoding="utf-8")
+        cal = self.tmp / "_calibration" / "Cal2010_y" / "sonnet-B"
+        cal.mkdir(parents=True)
+        (cal / "narrative-record.md").write_text("x", encoding="utf-8")
+        self.saved = runs.PAPERSURVEY_HOME
+        runs.PAPERSURVEY_HOME = self.tmp
+
+    def tearDown(self):
+        runs.PAPERSURVEY_HOME = self.saved
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_links_point_at_real_files(self):
+        self.assertEqual(runs.wikilink_for("Acc2020_x"), "[[Acc2020_x_keypoint|Acc2020_x]]")
+        self.assertEqual(runs.wikilink_for("Cal2010_y__sonnet-B"), "[[Cal2010_y/sonnet-B/narrative-record|Cal2010_y__sonnet-B]]")
+        self.assertEqual(runs.wikilink_for("Nowhere1999_z"), "[[Nowhere1999_z]]")   # unresolvable: left bare, V6 warns
+
 
 if __name__ == "__main__":
     unittest.main()

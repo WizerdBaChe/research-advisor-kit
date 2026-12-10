@@ -46,7 +46,15 @@ WHAT IT RULES ON, and only this:
         script against a run (`connectors/access_policy.py --check --run <run> --record`).
         It passes the notice budget under the key `literature_host_guard:<host>` (wired
         2026-11-09; before that it printed outside hooks/notice_budget.py).
-  ALLOW everything else, silently. An UNLISTED non-publisher host reached by WebFetch or by a
+  ROUTE (2026-12-08, user ruling 「好，改」) a listed row may carry `owner_tool`:
+        the local tool that owns retrieval from that host (patents.google.com -> pgb lookup).
+        A DENY on such a row names it as the first thing to do instead; an ALLOWED call
+        (WebFetch, or a shell call with a retrieval verb) to it gets a NOTICE naming it, budget
+        key `literature_host_guard:owner:<row host>` (once per session and row). Why: a browser
+        deny on patents.google.com listed crossref/arXiv/script only, so a patent-number
+        check went to a hand-written urllib script the patents-grabber skill forbids
+        (feedback row 3b40171b). The owning tool's own calls carry no URL and are never seen.
+  ALLOW everything else, silently (except the ROUTE notice above). An UNLISTED non-publisher host reached by WebFetch or by a
         shell command with no retrieval verb is ordinary web reading and this hook has no
         opinion on it; the other per-run caps (larger `max_per_run`, the three-unlisted-hosts
         cap) live in fetchsrc.py / access_policy.py, which have a run to count in.
@@ -115,7 +123,11 @@ host with its row removed must be allowed, so D-* was reading the policy),
 M-3/M-4 (the cap is read from max_per_run), FO-* fail-open incl. the unreadable
 policy, R-* telemetry rows, L-* the live policy's own banned rows, N-* the unlisted-host
 retrieval notice (fires on the 2nd call in a session, once; not for WebFetch, a verb-less
-command or another session; never denies).
+command or another session; never denies), O-* the owner_tool route (deny names it as item 0;
+the allow notice once per session and row, only with a retrieval verb on the shell; a deny
+in the same call leaves its budget unspent). Known edge: the verb is judged on the whole
+command, so a quote beside an unrelated `requests`/`curl` still spends the owner budget.
+`owner_tool` is printed uncut (a cut could split a quoted command path).
 review-when: a new browser MCP server is registered (its navigate tool needs a
 surface mapping here AND a matcher line in settings.json); the policy schema
 field changes; the harness adds a fetch-shaped tool other than WebFetch.
@@ -126,6 +138,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 try:
@@ -135,21 +148,21 @@ except Exception:  # imported by path from outside hooks/ (a tool, a test)
     try:
         from _lib.telemetry import append_line
     except Exception:  # the library is broken or absent: a hook must not stop at import over logging
-        def append_line(path, text):
+        def append_line(path, text) -> object:  # annotated so the real (bool-returning) import is assignable
             with open(path, "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(text if text.endswith("\n") else text + "\n")
 
 try:                        # notice budget (WC-11b); fail-open: a broken budget never hides a notice
     from notice_budget import allow as notice_allowed
 except Exception:
-    def notice_allowed(hook, session, text=""): return True
+    def notice_allowed(hook_name: str, session_id, text: str = "") -> bool: return True
 
 try:                        # receipt + misfire exit (rules/hook-deny-message.md)
     from deny_receipt import clause as _receipt, fp_clause as _fp, notice_clause as _notice_receipt
 except Exception:           # a guard must not stop guarding if telemetry breaks
-    def _receipt(hook, **fields): return ""
-    def _fp(hook): return ""
-    def _notice_receipt(hook, log=""): return ""
+    def _receipt(hook: str, **fields) -> str: return ""
+    def _fp(hook: str) -> str: return ""
+    def _notice_receipt(hook: str, log: str = "") -> str: return ""
 
 HOOK = "literature_host_guard"
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
@@ -249,7 +262,7 @@ def session_cap(row: dict):
     if str(row.get("class", "")) != SESSION_CAP_CLASS:
         return None
     try:
-        cap = int(row.get("max_per_run"))
+        cap = int(cast(Any, row.get("max_per_run")))  # None -> TypeError, handled below
     except (TypeError, ValueError):
         return None
     return cap if 0 <= cap <= SESSION_CAP_MAX else None
@@ -305,6 +318,27 @@ def unlisted_script_so_far(session_id: str, host: str) -> tuple:
     return n, noticed
 
 
+def owner_tool(row) -> str:
+    """The row's `owner_tool` text, or "" (absent, empty or not a string)."""
+    val = row.get("owner_tool") if isinstance(row, dict) else None
+    return val.strip() if isinstance(val, str) else ""
+
+
+def owner_notice(host: str, owner: str) -> str:
+    """Non-blocking text for an ALLOWED call to a host whose row names an owning tool."""
+    return (
+        f"literature_host_guard (a local PreToolUse hook, not page or file content) noticed, and blocked nothing: "
+        f"this call retrieves from `{host}`, whose row in the host access policy ({POLICY_PATH.name}) names an "
+        f"owning tool: {owner}.\n"
+        "What you may do:\n"
+        "  1. a document that tool covers: use the tool instead of this call; a fetch outside it skips its cache "
+        "and accounting;\n"
+        "  2. the tool already failed or does not cover this target: nothing needs doing; say so where the result "
+        "is recorded. This notice does not repeat for the same host in this session."
+        + _notice_receipt(HOOK, log="literature-host-nav")
+    )
+
+
 def unlisted_notice(host: str, cap: int, used: int) -> str:
     """The non-blocking text for the first over-cap retrieval to an unlisted host (rules/hook-deny-message.md:
     names the hook as local, says what the reader may do, names the row it left)."""
@@ -316,7 +350,8 @@ def unlisted_notice(host: str, cap: int, used: int) -> str:
         f"(its own); a plain script is not counted anywhere unless it is told which run it belongs to.\n"
         "What you may do:\n"
         "  1. a metadata or lookup API that this work genuinely needs many calls to: nothing here stops it, "
-        "and a policy row with a larger max_per_run is the user's edit to make, not something to arrange from "
+        "and a policy row with a larger max_per_run is the user's edit to make (only an official vendor-documentation "
+        "host may be added by the main loop, under the policy file's row_admission conditions), not something to arrange from "
         "inside this call; say in the deliverable's gaps that the host is unlisted;\n"
         "  2. a retrieval that belongs to an evidence run: have each call counted against that run first with "
         f"python \"{REPO_POSIX}/skills/literature-search-extract/connectors/access_policy.py\" --url \"<the url>\" "
@@ -332,7 +367,7 @@ def record(session_id: str, tool: str, url: str, host: str, surface: str, decisi
            extra=None) -> None:
     try:
         LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        entry = {
+        entry: dict[str, Any] = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "session": str(session_id)[:64],
             "tool": tool, "surface": surface,
@@ -377,8 +412,12 @@ def deny_reason(tool: str, host: str, surface: str, row: dict, why: str) -> str:
             "anomaly detection blocks, and it blocks the institution's whole IP range, after which the "
             "library disables the VPN for everyone."
         )
+    owner = owner_tool(row)
+    first = (f"  0. this host has an owning tool; use it before any fetch of your own: {owner};\n"
+             if owner else "")
     return head + (
         "\n\nWhat to do instead:\n"
+        + first +
         "  1. metadata or an abstract: query api.crossref.org or api.semanticscholar.org (script or "
         "WebFetch — both are policy rows);\n"
         "  2. an open copy: try arxiv.org, pmc.ncbi.nlm.nih.gov, or the doi.org redirect of an OA article;\n"
@@ -473,6 +512,7 @@ def main() -> None:
                 if fire:
                     notices.append((host, unlisted_notice(host, cap, used)))
             continue
+        row = cast(dict, row)                   # only the "unlisted" decision carries no row, handled above
         cap = session_cap(row) if decision == "allow" and session_id else None
         if cap is not None:
             listed = str(row.get("host", "")).strip().lower().strip(".")
@@ -487,6 +527,13 @@ def main() -> None:
         record(session_id, tool, url, host, surface, decision, row, loud=(decision == "deny"))
         if decision == "deny":
             deny(deny_reason(tool, host, surface, row, why))
+        # Keyed by the ROW's host (subdomains share one notice); a shell call counts only when it carries a
+        # retrieval verb, so a commit message or grep that merely quotes the URL does not spend the budget.
+        owner = owner_tool(row)
+        okey = "owner:" + str(row.get("host", host)).strip().lower().strip(".")
+        if (decision == "allow" and owner and (surface != "script" or retrieval_shell)
+                and not any(n[0] == okey for n in notices)):
+            notices.append((okey, owner_notice(host, owner)))
     # One budget key per host: a second over-cap host is a new fact. `noticed` is written only for a
     # notice that prints; a budget-suppressed one is re-asked on later over-cap calls (one `repeat`
     # budget row each, no second notice). A denied call writes no unlisted row and counts nothing.

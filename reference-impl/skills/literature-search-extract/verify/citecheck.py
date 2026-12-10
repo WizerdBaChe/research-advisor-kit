@@ -126,15 +126,8 @@ _BASE_UA = "literature-search-extract-citecheck/2 (local, interactive)"
 LEGACY_CUTOFF = "2026-09-12"     # runs created on/after this date must carry a manifest + access_route
 S2 = "https://api.semanticscholar.org/graph/v1"
 
-# CONTACT IS PER-HOST, NEVER GLOBAL. A contact-bearing User-Agent buys politeness
-# (arXiv 429s unidentified clients harder, and identification is the channel for
-# asking about a higher rate). But it also leaves an attributable query trail on
-# whichever host receives it, so consent is per-service and does not generalise:
-# the user approved arXiv on 2026-08-27 and declined Unpaywall and the Crossref
-# polite pool in the same breath. One shared UA would have quietly overridden
-# that. Add a host here ONLY on an explicit per-service approval.
-_ARXIV_CONTACT = __import__("os").environ.get("LSE_ARXIV_CONTACT", "").strip()  # public kit: opt-in, your own address, arXiv only
-CONTACT_BY_HOST = {h: _ARXIV_CONTACT for h in ("arxiv.org", "export.arxiv.org") if _ARXIV_CONTACT}
+# CONTACT IS PER-HOST, NEVER GLOBAL: the consented hosts and the env-held address live in
+# connectors/access_policy.py (`contact_for`), shared with fetchsrc.py.
 TAG_RANK = {"secondary": 0, "abstract": 1, "partial": 2, "full": 3}
 AGENT_ROUTES = ("script", "webfetch", "browser_headless", "browser_user")
 ALL_ROUTES = AGENT_ROUTES + ("local_pdf", "user_provided", "hand_to_user")
@@ -145,8 +138,7 @@ VENUE_STOP = {"of", "the", "and", "on", "in", "for", "a", "an", "&", "de", "la",
 
 
 def ua_for(url: str) -> dict:
-    host = (urllib.parse.urlparse(url).hostname or "").lower()
-    contact = CONTACT_BY_HOST.get(host)
+    contact = access_policy.contact_for(url) if access_policy else ""
     return {"User-Agent": f"{_BASE_UA} mailto:{contact}" if contact else _BASE_UA}
 
 
@@ -318,6 +310,25 @@ def _crossref(doi: str) -> dict:
             "doi": m.get("DOI", ""), "updated_by": upd}
 
 
+def _datacite(doi: str) -> dict:
+    """DataCite-registered DOIs (Zenodo, some data and preprint hosts) are 404 at Crossref."""
+    status, body, _ = GET("https://api.datacite.org/dois/" + urllib.parse.quote(doi, safe=""))
+    if status != 200:
+        return {"ok": False, "via": "datacite", "status": status}
+    try:
+        a = json.loads(body)["data"]["attributes"]
+    except Exception:                                       # noqa: BLE001
+        return {"ok": False, "via": "datacite", "status": status}
+    authors = [c.get("familyName") or c.get("name", "") for c in a.get("creators") or []]
+    # kind is namespaced like apabib.meta_datacite so the arXiv "preprint" branch never fires on it;
+    # venue stays empty: publisher (Zenodo) is a host, not a container title, and expect_venue must not
+    # be compared against it. DataCite carries no Crossref updated-by, so retraction is not checkable.
+    return {"ok": True, "via": "datacite", "kind": "datacite:" + ((a.get("types") or {}).get("resourceTypeGeneral") or ""),
+            "title": ((a.get("titles") or [{}])[0]).get("title", ""), "year": a.get("publicationYear"),
+            "authors": [x for x in authors if x], "venue": "", "publisher": a.get("publisher", "") or "",
+            "doi": a.get("doi", "") or doi, "updated_by": [], "retraction_unchecked": True}
+
+
 def _s2(path: str) -> dict | None:
     status, body, _ = GET(f"{S2}/{path}")
     if status != 200:
@@ -355,8 +366,12 @@ def s2_by_title(title: str) -> dict | None:
 
 
 def resolve(source_id: str) -> dict:
-    """{'ok', 'via', 'title', 'year', 'authors', 'venue', 'doi', 'updated_by', 'status'}."""
+    """{'ok', 'via', 'title', 'year', 'authors', 'venue', 'doi', 'updated_by', 'status'};
+    a DOI failure adds 'datacite_status'; a DataCite record adds 'publisher' and 'retraction_unchecked'."""
     sid = (source_id or "").strip()
+    m48 = re.fullmatch(r"(?:doi:)?10\.48550/arxiv\.(.+)", sid, re.I)
+    if m48:   # arXiv's own DataCite DOI: resolve as the arXiv id so the published-version check still runs
+        sid = "arXiv:" + m48.group(1)
     low = sid.lower()
 
     if low.startswith("arxiv:") or re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", sid):
@@ -375,7 +390,16 @@ def resolve(source_id: str) -> dict:
 
     if low.startswith("10.") or low.startswith("doi:"):
         doi = sid.split(":", 1)[1] if low.startswith("doi:") else sid
-        return _crossref(doi)
+        m = _crossref(doi)
+        if not m["ok"]:
+            if m.get("status") == 404:   # only a clean 404: an outage must not reroute
+                d = _datacite(doi)
+                if d["ok"]:
+                    return d
+                m = {**m, "datacite_status": f"HTTP {d.get('status')}"}
+            else:
+                m = {**m, "datacite_status": f"not queried, Crossref answered HTTP {m.get('status')} (not a clean 404)"}
+        return m
 
     if low.startswith("pmid:"):
         pmid = sid.split(":", 1)[1]
@@ -538,6 +562,16 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
             # "do not rely on the DOI alone" (the library guide p24): a real, recent article can
             # show DOI NOT FOUND while the indexers already carry it.
             doi = str(sid).split(":", 1)[1] if str(sid).lower().startswith("doi:") else str(sid)
+            # what was actually asked, read from the failed record BEFORE meta is replaced by S2's
+            if meta.get("via") == "arxiv":   # a 10.48550/arXiv.* DOI goes to the arXiv API only
+                tried = f"arXiv (HTTP {meta.get('status')})"
+                unsure = meta.get("status") != 200
+            else:
+                dc = meta.get("datacite_status", "not queried")
+                tried = f"Crossref/doi.org (HTTP {meta.get('status', 404)}), DataCite ({dc})"
+                unsure = dc != "HTTP 404"
+            retry = ("; a resolver gave no clean 404 (unreachable, rate-limited or unparseable): re-run before "
+                     "concluding" if unsure else "")
             alt = s2_by_id(f"DOI:{doi}") or (s2_by_title(row["expect_title"]) if row.get("expect_title") else None)
             if alt:
                 same = norm(alt.get("doi") or "") == norm(doi)
@@ -545,7 +579,7 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                 if same and not old:
                     meta = {**alt, "doi_not_active": True}
                     out.append(("identifier", "WARN",
-                                f"doi-not-yet-active: {sid} -> Crossref/doi.org {meta.get('status', '404')}, but Semantic "
+                                f"doi-not-yet-active: {sid} -> {tried}, but Semantic "
                                 f"Scholar carries {alt['title'][:48]!r} ({alt.get('year')}) with the same DOI string. "
                                 "Confirm on the publisher page or the library discovery layer; promotion to FAIL: "
                                 "record older than one year, or DOI strings differ"))
@@ -559,8 +593,9 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                                 f"{alt.get('doi') or '(none)'} — the DOI string in the citation is wrong"))
             else:
                 out.append(("identifier", "FAIL",
-                            f"{sid} did not resolve via crossref (HTTP {meta.get('status')}) nor via Semantic Scholar — "
-                            "an identifier that does not resolve must not appear in a deliverable (SKILL.md failure mode #1)"))
+                            f"{sid} did not resolve via {tried} nor via Semantic Scholar — "
+                            "an identifier that does not resolve must not appear in a deliverable (SKILL.md failure mode #1)"
+                            + retry))
         elif not meta.get("ok"):
             out.append(("identifier", "FAIL",
                         f"{sid} did not resolve via {meta.get('via')} — an identifier that does not resolve "
@@ -573,6 +608,9 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                 out.append(("identifier", "OK",
                             f"{sid} -> {meta['via']}: {(meta.get('title') or '')[:56]!r} ({meta.get('year')})"))
             # retraction / correction — on the cited WORK's own record
+            if meta.get("retraction_unchecked"):
+                out.append(("retraction", "WARN", f"resolved via {meta['via']}, which carries no retraction / "
+                                                  "correction notices — check the landing page before quoting a number"))
             for u in meta.get("updated_by") or []:
                 t = u.get("type", "")
                 if t in RETRACTION_TYPES:
@@ -938,6 +976,18 @@ def _stub_get(url: str) -> tuple[int, str, dict]:
                                                 "updated": {"date-parts": [[2010, 2, 6]]}}]}}), {}
     if "api.crossref.org/works/10.1109/OJID.2025" in u or "api.crossref.org/works/10.9999" in u:
         return 404, "", {}
+    if "api.crossref.org/works/10.5281/zenodo.0000503" in u:      # a Crossref outage, not a 404
+        return 503, "", {}
+    if "api.datacite.org/dois/10.48550/arxiv.2305.14627" in u.lower():
+        return 200, json.dumps({"data": {"attributes": {"doi": "10.48550/arxiv.2305.14627",
+                                "titles": [{"title": "Enabling Large Language Models to Generate Text with Citations"}],
+                                "publicationYear": 2023, "creators": [{"familyName": "Gao"}],
+                                "publisher": "arXiv", "types": {"resourceTypeGeneral": "Preprint"}}}}), {}
+    if "api.datacite.org/dois/10.5281/zenodo.3509134" in u or "api.datacite.org/dois/10.5281/zenodo.0000503" in u:
+        return 200, json.dumps({"data": {"attributes": {"doi": "10.5281/zenodo.3509134",
+                                "titles": [{"title": "DataCite selftest dataset"}], "publicationYear": 2019,
+                                "creators": [{"name": "Selftest, A.", "familyName": "Selftest"}],
+                                "publisher": "Zenodo", "types": {"resourceTypeGeneral": "Dataset"}}}}), {}
     ojid = {"title": "Re-Presenting Immersive Theater Through Mobile XR Display: A Case Study",
             "year": dt.date.today().year, "venue": "IEEE Open Journal on Immersive Displays",
             "externalIds": {"DOI": "10.1109/OJID.2025.3592141"},
@@ -1045,8 +1095,21 @@ def selftest(tmp: Path, offline: bool = False) -> int:
          {**nagpal, "expect_authors": "Smith"}, True),
         ("must-PASS: expect_authors as a bare string naming a real author", {**nagpal, "expect_authors": "Nagpal"}, False),
     ]
+    zen = {**clean, "claim_id": "Z1", "claim": "The dataset holds the selftest records.", "source_id": "10.5281/zenodo.3509134",
+           "cite_as": "Selftest 2019", "expect_year": 2019, "expect_title": "DataCite selftest dataset",
+           "expect_authors": ["Selftest"], "support_span": "silver films"}
     v2_stub_only = [   # the doi-not-active fixture is stub-only in BOTH modes: its live shape rots the day IEEE registers it
-        ("must-PASS (WARN): DOI not yet active, S2 confirms title + same DOI (the library guide p24)", ojid, False),
+        ("must-PASS: a DataCite DOI (Zenodo) resolves via DataCite after a clean Crossref 404 (link batch D8 G1)", zen, False),
+        ("must-FAIL: a DOI that is 404 at Crossref AND DataCite and absent from S2",
+         {**zen, "source_id": "10.9999/this-doi-does-not-exist-12345", "_want_text": "DataCite (HTTP 404)"}, True),
+        ("must-FAIL: Crossref 503 (outage) does NOT reroute to DataCite even though DataCite holds the DOI",
+         {**zen, "source_id": "10.5281/zenodo.0000503", "_want_text": "DataCite (not queried"}, True),
+        ("must-PASS (WARN): a DataCite record says its retraction status is unchecked",
+         {**zen, "_want_text": "carries no retraction"}, False),
+        ("must-PASS (WARN): arXiv's own DOI form routes to the arXiv branch, so the published-version check runs",
+         {**clean, "source_id": "10.48550/arXiv.2305.14627", "_want_text": "a published version exists"}, False),
+        ("must-PASS (WARN): DOI not yet active, S2 confirms title + same DOI (the library guide p24)",
+         {**ojid, "_want_text": "DataCite (HTTP 404)"}, False),
         ("must-FAIL: DOI not active and the confirmed record carries a DIFFERENT DOI",
          {**ojid, "source_id": "10.1109/OJID.2025.9999999"}, True),
     ]
@@ -1247,8 +1310,11 @@ def selftest(tmp: Path, offline: bool = False) -> int:
             GET = prev
         failed = any(v == "FAIL" for _, v, _ in checks)
         ok = failed == want_fail
+        want_text = row.get("_want_text")
+        if want_text:   # assert on the value the defect would change, not only the verdict
+            ok = ok and any(want_text in d for _, _, d in checks)
         bad += 0 if ok else 1
-        print(f"{'ok' if ok else 'BROKEN':9} {label}")
+        print(f"{'ok' if ok else 'BROKEN':9} {label}" + (f"  [text: {want_text!r}]" if want_text else ""))
         if not ok:
             for n, v, d in checks:
                 print(f"{'':9}   {v:5} {n}: {d[:100]}")

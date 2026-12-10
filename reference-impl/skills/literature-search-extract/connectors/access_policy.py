@@ -10,7 +10,9 @@ BEFORE it fetches: `decide(host, surface)`.
 
 WHERE THE POLICY LIVES. `~/.claude/hooks/literature-host-policy.json` — rule tier, so
 that the machine-wide hook (`hooks/literature_host_guard.py`) and this skill read the
-same rows. The skill never writes it; editing a row is a reviewed act by the user.
+same rows. The skill never writes it; editing a row is a reviewed act by the user, except
+a row for an official vendor-documentation host that the main loop adds under the file's
+`row_admission` conditions (user ruling 2026-11-29).
 
 WHAT THIS RULES ON, and only this:
   * the host's row (exact or suffix match), or the file's `unlisted_default`;
@@ -56,6 +58,24 @@ NON_AGENT_ROUTES = ("local_pdf", "user_provided", "hand_to_user")   # not surfac
 OPEN_CORE = {"arxiv.org", "export.arxiv.org", "api.crossref.org", "doi.org", "api.semanticscholar.org",
              "eutils.ncbi.nlm.nih.gov", "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov",
              "zenodo.org", "ntrs.nasa.gov", "osti.gov"}
+
+
+# CONTACT IS PER-HOST, NEVER GLOBAL. A contact-bearing User-Agent buys politeness (arXiv
+# 429s unidentified clients harder) but leaves an attributable query trail on whichever host
+# receives it, so consent is per service: the user approved arXiv on 2026-08-27 and declined
+# Unpaywall and the Crossref polite pool. Add a host ONLY on an explicit per-service approval.
+# The ADDRESS is not code: it is read from LSE_CONTACT_EMAIL, which the user sets on this
+# machine (user ruling 2026-11-26: personal values stay out of the code layer). Unset = the
+# plain User-Agent everywhere, arXiv included.
+CONTACT_HOSTS = frozenset({"arxiv.org", "export.arxiv.org"})
+CONTACT_ENV = "LSE_CONTACT_EMAIL"
+
+
+def contact_for(url_or_host: str) -> str:
+    """The contact address for this host's User-Agent, or "" (no consent, or the env unset)."""
+    if host_of(url_or_host) not in CONTACT_HOSTS:
+        return ""
+    return (os.environ.get(CONTACT_ENV) or "").strip()
 
 
 def policy_path() -> Path:
@@ -345,6 +365,22 @@ def selftest() -> int:
             gate(f"https://{h_}/p", rund, "script", pol, record=True)
         shared.append(("must-REFUSE a 4th distinct unlisted host once 3 were logged by the script surface",
                        gate("https://n4.example/p", rund, "script", pol)[0], False))
+    # contact header (2026-11-26): consented host + env set -> the env value; anything else -> ""
+    saved_env = os.environ.get(CONTACT_ENV)
+    try:
+        os.environ[CONTACT_ENV] = "probe@example.invalid"
+        shared.append(("must-ALLOW contact on a consented host (arxiv) with the env set",
+                       contact_for("https://export.arxiv.org/api/query") == "probe@example.invalid", True))
+        shared.append(("must-NOT send contact to an unconsented host (crossref) with the env set",
+                       contact_for("https://api.crossref.org/works") != "", False))
+        os.environ.pop(CONTACT_ENV)
+        shared.append(("must-NOT send contact to arxiv with the env unset",
+                       contact_for("https://arxiv.org/abs/1") != "", False))
+    finally:
+        if saved_env is None:
+            os.environ.pop(CONTACT_ENV, None)
+        else:
+            os.environ[CONTACT_ENV] = saved_env
     for label, got, want in shared:
         good = got == want
         bad += 0 if good else 1

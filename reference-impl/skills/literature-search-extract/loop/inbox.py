@@ -69,8 +69,9 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8")
-sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):   # a caller (a test) may have swapped in a StringIO
+    getattr(_stream, "reconfigure", lambda **_: None)(encoding="utf-8")
+del _stream
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))

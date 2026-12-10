@@ -156,6 +156,15 @@ Tag each source before extraction — this tag follows the source into the deliv
 
 Paywall or access-controlled host: extract what the policy row permits, then hand the named
 document to the user (`gaps`: "not retrieved, hand-to-user" + query pack). Never circumvent.
+Every `fetchsrc.py` policy or challenge refusal also lands on `<run>/待你開啟清單.md` (a carded
+`kind: literature` note; pass `--want` to say what to look at — a later `--want` fills an empty one).
+Transport errors (404, 5xx, timeout) are not listed. `fetchsrc.py status` WRITES that list: it adds
+sources fetched before their host was banned (class `agent_banned`/`institutional_only`) and marks an
+item 已交回 once a `paste --origin <url>` or a compliant fetch of that URL is in the manifest. A denial
+by `literature_host_guard` (WebFetch, browser) or `access_policy.py --check` does NOT write the list:
+the dispatcher adds that page by hand. The delivery names the list's absolute path and its items still
+at 待處理 (user ruling 2026-11-30: blocked official pages still carry needed information, so the user
+gets a list of how to handle each).
 
 A locally-supplied PDF the Read tool refuses as "password-protected" is usually NOT
 encrypted: probe and recover it per `references/search-sources.md` §Local PDF library

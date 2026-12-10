@@ -26,7 +26,8 @@ below); everything else is a consequence.
 ```
 
 Licensed full text (a `landing_page` host, a local PDF of a subscription article) never
-enters the vault: fetchsrc keeps it in `%LOCALAPPDATA%\Temp\lse-fetch\<run_id>\` and
+enters the vault: fetchsrc keeps it in `%LOCALAPPDATA%\Temp\lse-fetch\<run folder name>-<10 hex>\`
+(the manifest entry's `scratch_path` names the file; excerpt refuses a copy whose sha256 changed) and
 `fetchsrc.py excerpt` derives `sources/<name>.txt` from the ledger's support spans once
 the ledger exists (user ruling R3, 2026-09-11), and re-derives it when a later ledger row
 cites a new span in the same source (`--redo` forces it; the scratch copy must still

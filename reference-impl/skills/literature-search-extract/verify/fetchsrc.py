@@ -32,11 +32,11 @@ ROUTES (the manifest's `route` field):
   hand_to_user    refused or challenged: a stub only, no text
 
 Usage:
-    python fetchsrc.py fetch   --run <dir> --url <u> --name <n> [--oa <licence note>]
+    python fetchsrc.py fetch   --run <dir> --url <u> --name <n> [--oa <licence note>] [--want <what the user should check if blocked>]
     python fetchsrc.py local   --run <dir> --pdf <path> --name <n> [--oa <licence note>] [--key <doi:…>] [--variant vor|preprint|si]
-    python fetchsrc.py paste   --run <dir> --from <file> --name <n> [--oa <licence note>]
+    python fetchsrc.py paste   --run <dir> --from <file> --name <n> [--origin <url>] [--oa <licence note>]
     python fetchsrc.py excerpt --run <dir> [--window 400]
-    python fetchsrc.py status  --run <dir>
+    python fetchsrc.py status  --run <dir>   (also WRITES <run>/待你開啟清單.md: now-banned items, handed-back marks)
     python fetchsrc.py --selftest
 Exit: 0 written · 2 usage · 3 refused / challenged (HAND-TO-USER line printed too, because
 PowerShell `*>` loses exit codes — ops/lessons.md L-081).
@@ -58,18 +58,17 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))                    # spannorm: the shared normal form, imported below
 sys.path.insert(0, str(HERE.parent / "connectors"))
-import access_policy  # noqa: E402
+import access_policy  # noqa: E402  # pyright: ignore[reportMissingImports]  (resolved via the sys.path.insert above, at runtime)
 
 TOOL = "fetchsrc/1"
 TIMEOUT = 25
 WINDOW = 400
 _BASE_UA = "literature-search-extract-fetchsrc/1 (local, interactive)"
-_ARXIV_CONTACT = __import__("os").environ.get("LSE_ARXIV_CONTACT", "").strip()  # public kit: opt-in, your own address, arXiv only
-CONTACT_BY_HOST = {h: _ARXIV_CONTACT for h in ("arxiv.org", "export.arxiv.org") if _ARXIV_CONTACT}
 PACING_S = {"arxiv.org": 3.0, "export.arxiv.org": 3.0}
 CHALLENGE_STATUS = {202, 401, 403, 407, 418, 429, 503}
 CHALLENGE_MARKERS = ("cf-chl", "challenge-platform", "captcha", "just a moment", "radware", "anubis",
@@ -151,7 +150,7 @@ def html_to_text(raw: str) -> str:
 def pdf_bytes_to_text(b: bytes) -> str:
     try:
         import fitz  # type: ignore
-        doc = fitz.open(stream=b, filetype="pdf")
+        doc = cast(Any, fitz.open(stream=b, filetype="pdf"))
         return "\n".join(p.get_text() for p in doc)
     except ImportError:
         from io import BytesIO
@@ -194,7 +193,7 @@ def _http_get(url: str) -> tuple[int, bytes, str, str]:
         if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
             return 0, b"", "", url                       # NOT opened: file:, data:, ftp: (first url or any hop)
         host = access_policy.host_of(url)
-        contact = CONTACT_BY_HOST.get(host)
+        contact = access_policy.contact_for(host)   # per-host consent; the address comes from the env
         ua = f"{_BASE_UA} mailto:{contact}" if contact else _BASE_UA
         req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "text/html,application/pdf,application/json,text/plain,*/*"})
         try:
@@ -282,7 +281,10 @@ def _store(run: Path, m: dict, name: str, text: str, entry: dict, retention: str
         entry.update({"retention_state": "full", "status": "written", "file": f"sources/{name}.txt",
                       "sha256_file": full_sha})
     else:
-        sd = scratch_root() / run.name
+        # Keyed by the run's full path, not its basename: two runs named alike in different
+        # sessions (`fetchrun` is a common pick) would otherwise share one scratch folder and
+        # overwrite each other's pending-excerpt text (L-180 class). Readers use `scratch_path`.
+        sd = scratch_root() / f"{run.name}-{sha256_bytes(str(run.resolve()).encode('utf-8'))[:10]}"
         sd.mkdir(parents=True, exist_ok=True)
         sp = sd / f"{name}.txt"
         write_text_lf(sp, text)
@@ -293,12 +295,140 @@ def _store(run: Path, m: dict, name: str, text: str, entry: dict, retention: str
     return entry["status"]
 
 
-def refuse(run: Path, m: dict, name: str, entry: dict, why: str, target: str) -> int:
+HANDLIST = "待你開啟清單.md"   # the user's own list of blocked sources (user ruling 2026-11-30)
+BANNED_CLASSES = ("agent_banned", "institutional_only")
+PLACEHOLDER_WANT = "（派工者補上：要確認哪一段、哪個主張）"
+OPEN_STATE, DONE_STATE = "狀態：待處理", "狀態：已交回"
+# fixed user-facing sentences per refusal kind; the English policy reason is kept only as a quoted detail
+KIND_ZH = {
+    "policy": "程式依存取政策不能讀這個主機",
+    "challenge": "網站回了 HTTP {status}（可能是機器人驗證，也可能是暫時故障或要登入），程式不得繞過；請你用瀏覽器開",
+    "now-banned": "抓取當時政策允許，之後該主機被列為禁止；已取得的文字保留，但路徑不合規，承重主張要你開原頁確認",
+}
+
+
+def _md_safe(s: str) -> str:
+    """URL/host text from a server or an argument, made inert inside <...> and `...` (review 13735ce0)."""
+    return (s or "").replace("<", "%3C").replace(">", "%3E").replace("`", "%60").replace(" ", "%20").replace('"', "%22").replace("$", "%24").replace("\n", "")
+
+
+def _handlist_head(run: Path) -> str:
+    # a valid xi card: a run may live in the vault's literature/EvidenceRuns, where kv-lint KV-2 FAILs a card-less note
+    return ("---\nxi: 1\n"
+            f'what: "待你開啟清單 (blocked-source hand list) — evidence run {run.name}: sources the program may not read, for the user to open"\n'
+            "tags: [literature-search-extract, evidence-run, hand-list]\n"
+            f'aliases: ["待你開啟清單 {run.name}", "blocked sources {run.name}"]\n'
+            f"date: {now_iso()[:10]}\nstatus: draft\nkind: literature\n"
+            f'source: "literature-search-extract run {run.name}"\n'
+            'verified: "generated by fetchsrc.py; items are refusals, not verified content"\n'
+            'review-when: "-"\npromoted-to: "-"\n---\n\n'
+            "# 待你開啟清單（被擋下的來源）\n\n"
+            "程式依存取政策不能讀下面這些頁面，但頁面本身是公開或官方資料、內容需要讀。\n"
+            "請你自己用瀏覽器開，只把支撐主張的段落逐字複製回來（含數字與單位），不用整頁。\n"
+            "交回方式：把段落存成文字檔交給我，我用 `fetchsrc.py paste` 登錄為 user_provided"
+            "（來源表會標示 [user-provided passage]）；交回後跑 `fetchsrc.py status`，該項會改成「已交回」。\n")
+
+
+def handlist_add(run: Path, name: str, entry: dict, kind: str, detail: str = "", want: str = "") -> bool:
+    """Add one blocked source to <run>/待你開啟清單.md; return False when its URL is already listed.
+
+    WHY. A refusal used to surface only as a `HAND-TO-USER:` line on stdout, so a blocked official
+    page reached the user only if the session remembered to pass it on, and a page fetched before
+    its host was banned reached nobody. The list is written by the refusal path itself, so it exists
+    whenever something was blocked (rules/capability-default-on.md). It is for the USER (Traditional
+    Chinese): what the page is, why the program may not read it, what to look at, how to hand back.
+    Only policy / challenge / now-banned refusals are listed; a transport error (404, 5xx, timeout)
+    is not a page the user must open. A URL already listed keeps one entry, but a later --want
+    replaces the placeholder.
+    """
+    p = run / HANDLIST
+    url = _md_safe(entry.get("url") or entry.get("requested_url") or "")
+    old = p.read_text(encoding="utf-8") if p.exists() else ""
+    if not old.startswith("---\nxi:"):           # no card (older build, truncated write): re-head, keep items
+        old = _handlist_head(run) + ("\n## " + old.split("\n## ", 1)[1] if "\n## " in old else "")
+    url_line = f"- 網址：<{url}>\n"
+    if url and url_line in old:
+        if want:
+            i = old.index(url_line)
+            j = old.find("\n## ", i)
+            j = len(old) if j < 0 else j
+            blk = old[i:j]
+            if PLACEHOLDER_WANT in blk:
+                write_text_lf(p, old[:i] + blk.replace(PLACEHOLDER_WANT, want.replace("\n", " "), 1) + old[j:])
+        return False
+    cls = entry.get("policy_class") or "-"
+    basis = " ".join((entry.get("licence_basis") or "").split())
+    if len(basis) > 240:                       # cut at a word boundary, never mid-URL
+        basis = basis[:240].rsplit(" ", 1)[0] + " …"
+    basis_label = "派工者所述" if entry.get("basis_from_caller") else "政策依據"
+    detail = " ".join((detail or "").split())
+    for tail in (". Hand the named document", " — a challenge is a routing signal"):
+        detail = detail.split(tail, 1)[0]          # agent instructions never reach the user list
+    detail = _md_safe(detail).replace("%20", " ")[:300]
+    script = Path(__file__).resolve().as_posix()
+    block = (f"\n## {name}\n"
+             + url_line
+             + f"- 為什麼擋：{KIND_ZH.get(kind, KIND_ZH['policy']).format(status=entry.get('http_status', '?'))}（主機 `{_md_safe(entry.get('host', '-'))}`，政策類別 `{cls}`）\n"
+             + (f"- {basis_label}：{basis}\n" if basis else "")
+             + (f"- 程式訊息（英文原文）：{detail}\n" if detail else "")
+             + f"- 要看什麼：{(want or PLACEHOLDER_WANT).replace(chr(10), ' ')}\n"
+             + f"- 交回後：`python -X utf8 \"{script}\" paste --run \"{run.as_posix()}\" --from <你的文字檔> --name {name[:115]}-user --origin \"{url}\"`\n"
+             + f"- {OPEN_STATE}（{now_iso()[:10]} 列入）\n")
+    run.mkdir(parents=True, exist_ok=True)
+    write_text_lf(p, old + block)
+    return True
+
+
+def handlist_resolve(run: Path, m: dict) -> list:
+    """Mark listed items 已交回 when the manifest holds a user_provided paste (origin_url) or a
+    successful fetch from a host that is not banned, for the same URL. Returns the URLs newly marked."""
+    p = run / HANDLIST
+    if not p.exists():
+        return []
+    got = set()
+    pol = access_policy.load()
+    if pol is None:
+        return []                                  # unreadable policy: never mark anything handed back
+    for e in m["entries"].values():
+        if e.get("route") == "user_provided" and e.get("origin_url"):
+            got.add(_md_safe(e["origin_url"]))
+        elif e.get("route") == "script" and e.get("status") in ("written", "scratch") and e.get("url"):
+            row = access_policy.decide(e.get("host", ""), "script", pol, used_on_host=0, distinct_unlisted=0)[2]
+            if row.get("class") not in BANNED_CLASSES + ("policy_unreadable",) and not row.get("policy_unreadable"):
+                got.add(_md_safe(e["url"]))
+    text, marked = p.read_text(encoding="utf-8"), []
+    parts = text.split("\n## ")
+    for k in range(1, len(parts)):
+        blk = parts[k]
+        for u in got:
+            if f"- 網址：<{u}>\n" in blk and f"\n- {OPEN_STATE}" in blk:
+                parts[k] = blk.replace(f"\n- {OPEN_STATE}（", f"\n- {DONE_STATE}（{now_iso()[:10]} 交回；", 1)
+                marked.append(u)
+                break
+    if marked:
+        write_text_lf(p, "\n## ".join(parts))
+    return marked
+
+
+def _handlist_try(fn, *args, **kw):
+    """The list is a user convenience; a failure to write it never breaks the refusal contract (exit 3)."""
+    try:
+        return fn(*args, **kw)
+    except Exception as exc:                   # encoding changed by an editor, file locked, disk full
+        print(f"  user list NOT written: {type(exc).__name__}: {exc}")
+        return None
+
+
+def refuse(run: Path, m: dict, name: str, entry: dict, why: str, target: str, want: str = "",
+           kind: str = "policy") -> int:
+    """kind: policy | challenge | transport (transport errors are not listed for the user)."""
     entry.update({"route": "hand_to_user", "status": "refused", "reason": why, "fetched_at": now_iso(), "tool": TOOL})
     m["entries"][name] = entry
     save_manifest(run, m)
     print(f"HAND-TO-USER: {target} — {why}")
     print("  (not retrieved; record it in `gaps` as 'not retrieved, hand-to-user', never as 'not found')")
+    if kind != "transport" and _handlist_try(handlist_add, run, name, entry, kind, why, want) is not None:
+        print(f"  listed for the user in {(run / HANDLIST).as_posix()}")
     return 3
 
 
@@ -319,9 +449,10 @@ def cmd_fetch(a) -> int:
                                                 distinct_unlisted=len(unlisted - {host}))
     entry = {"name": a.name, "url": a.url, "host": host, "policy_row": "unlisted" if row.get("unlisted") else row.get("host"),
              "policy_class": row.get("class"), "licence_basis": a.oa or row.get("licence_basis", ""),
-             "policy_verified": row.get("verified", "")}
+             "basis_from_caller": bool(a.oa), "policy_verified": row.get("verified", "")}
+    want = getattr(a, "want", "") or ""
     if not allowed:
-        return refuse(run, m, a.name, entry, reason, a.url)
+        return refuse(run, m, a.name, entry, reason, a.url, want)
     _pace(host)
     status, body, ctype, final_url = _get(a.url)
     final_host = access_policy.host_of(final_url) or host
@@ -335,7 +466,7 @@ def cmd_fetch(a) -> int:
                       "policy_verified": row.get("verified", "")})
         if not allowed:
             body = b""       # the bytes are discarded, never stored
-            return refuse(run, m, a.name, entry, f"redirected to {final_host}: {reason}", final_url)
+            return refuse(run, m, a.name, entry, f"redirected to {final_host}: {reason}", final_url, want)
         host = final_host
     head = body[:4000].decode("utf-8", "replace")
     entry.update({"route": "script", "http_status": status, "content_type": ctype[:80]})
@@ -346,7 +477,8 @@ def cmd_fetch(a) -> int:
                + " — a challenge is a routing signal, not an obstacle: no retry with another User-Agent, cookie jar, "
                  "headless browser or logged-in profile")
         entry["challenge"] = looks_challenged(status, head)
-        return refuse(run, m, a.name, entry, why, a.url)
+        return refuse(run, m, a.name, entry, why, a.url, want,
+                      kind="challenge" if entry["challenge"] else "transport")
     if "pdf" in ctype.lower() or body[:5] == b"%PDF-":
         text = pdf_bytes_to_text(body)
         entry["kind"] = "pdf"
@@ -467,6 +599,19 @@ def excerpt_text(full: str, spans: list[str], window: int) -> tuple[str, int, li
     return "\n[…]\n".join(parts), len(spans) - len(missing), missing
 
 
+def _scratch_text(name: str, e: dict, sp: Path) -> str | None:
+    """The scratch full text, or None when its bytes no longer match the sha256 recorded at fetch.
+    A scratch folder keyed by run basename (before 2c5a4b9a) could be overwritten by another run of
+    the same name; an excerpt cut from that text would carry the wrong document under the old sha."""
+    raw = sp.read_bytes()
+    want = e.get("sha256_full")
+    if want and sha256_bytes(raw) != want:
+        print(f"{name}: scratch copy changed since the fetch ({sp}: sha256 differs from the manifest; another "
+              f"run may have overwritten it) — re-fetch, then run excerpt again; nothing written")
+        return None
+    return raw.decode("utf-8", errors="replace")
+
+
 def cmd_excerpt(a) -> int:
     """Derive excerpt windows from the scratch full text. Re-derives an already-excerpted entry when the
     ledger now cites a different set of spans than the one recorded (`spans_cited`), or with --redo
@@ -489,14 +634,18 @@ def cmd_excerpt(a) -> int:
                 print(f"{name}: ledger spans changed since the excerpt was derived but the scratch copy is gone "
                       f"({sp}) — re-fetch, then run excerpt again; file left as is")
                 continue
-            full = sp.read_text(encoding="utf-8", errors="replace")
+            full = _scratch_text(name, e, sp)
+            if full is None:
+                continue
             print(f"{name}: re-deriving ({'--redo' if redo else 'ledger spans changed'})")
         elif state == "pending-excerpt":
             sp = Path(e.get("scratch_path", ""))
             if not sp.exists():
                 print(f"{name}: scratch copy missing ({sp}) — re-fetch; nothing written")
                 continue
-            full = sp.read_text(encoding="utf-8", errors="replace")
+            full = _scratch_text(name, e, sp)
+            if full is None:
+                continue
         else:
             print(f"{name}: retention_state {state!r} — nothing to do")
             continue
@@ -526,6 +675,25 @@ def cmd_status(a) -> int:
               f"http={e.get('http_status', '-')} retention={e.get('retention_policy', '-')}/{e.get('retention_state', '-')}")
     per_host, unlisted = access_policy.run_usage(run)
     print(f"{len(m['entries'])} entries; per-host {per_host}; distinct unlisted hosts {sorted(unlisted)}")
+    # a source fetched BEFORE its host was banned: the text is in hand but its route is now
+    # non-compliant (rules/literature-access.md recovery) — it goes on the user's list too.
+    # NOTE: status is a writer of the list (adds now-banned items, marks handed-back ones).
+    pol = access_policy.load()
+    now_banned = []
+    for name, e in m["entries"].items():
+        if e.get("route") != "script" or not e.get("host"):
+            continue
+        _ok, why, row = access_policy.decide(e["host"], "script", pol, used_on_host=0, distinct_unlisted=0)
+        if row.get("class") in BANNED_CLASSES:
+            now_banned.append(name)
+            ent = dict(e, policy_class=row.get("class"), licence_basis=row.get("licence_basis", ""), basis_from_caller=False)
+            listed = _handlist_try(handlist_add, run, name, ent, "now-banned", "") is not None
+            print(f"NOW-BANNED {name:24} host={e['host']} class={row.get('class')}"
+                  + (" — listed for the user" if listed else " — NOT listed (write failed)"))
+    for u in _handlist_try(handlist_resolve, run, m) or []:
+        print(f"HANDED-BACK {u} — marked 已交回 on the user list")
+    if now_banned or (run / HANDLIST).exists():
+        print(f"user list: {(run / HANDLIST).as_posix()}")
     return 0
 
 
@@ -535,7 +703,7 @@ def selftest() -> int:
     global HTTP_GET
     bad = 0
 
-    def ok(label: str, cond: bool, detail: str = "") -> None:
+    def ok(label: str, cond: object, detail: str = "") -> None:
         nonlocal bad
         bad += 0 if cond else 1
         print(f"{'ok' if cond else 'BROKEN':9} {label}" + ("" if cond else f"   <- {detail}"))
@@ -593,12 +761,69 @@ def selftest() -> int:
             ok("must-REFUSE banned host (exit 3, zero HTTP calls)", rc == 3 and len(calls) == n0, f"rc={rc} calls={len(calls) - n0}")
             m = load_manifest(run)
             ok("must-RECORD refusal as hand_to_user stub", m["entries"].get("banned", {}).get("route") == "hand_to_user")
+            hl = run / HANDLIST
+            hl_text = hl.read_text(encoding="utf-8") if hl.exists() else ""
+            ok("must-LIST a refused source for the user (待你開啟清單.md, URL + class + paste command)",
+               "<https://banned.example/doc>" in hl_text and "`agent_banned`" in hl_text and "fetchsrc.py paste" in hl_text,
+               f"exists={hl.exists()} text={hl_text[:120]!r}")
+            cmd_fetch(A(run=str(run), url="https://banned.example/doc", name="banned_again", oa="", want="Table 2"))
+            hl_text2 = hl.read_text(encoding="utf-8")
+            ok("must-NOT duplicate a URL already on the user list",
+               hl_text2.count("<https://banned.example/doc>") == 1, f"count={hl_text2.count('<https://banned.example/doc>')}")
+            cmd_fetch(A(run=str(run), url="https://banned.example/other", name="banned_want", oa="", want="Table 2 的傳播長度"))
+            ok("must-CARRY --want into the list entry", "Table 2 的傳播長度" in hl.read_text(encoding="utf-8"))
+            # review 13735ce0: per-entry paste command, card, want-replace, transport not listed, hand-back marked
+            blk = hl.read_text(encoding="utf-8").split("\n## banned\n", 1)[-1].split("\n## ", 1)[0]
+            ok("must-GIVE each entry its own paste command with --origin",
+               "--name banned-user --origin \"https://banned.example/doc\"" in blk, f"blk={blk[:200]!r}")
+            ok("must-REPLACE the want placeholder when the same URL is refused again with --want",
+               "Table 2" in blk and PLACEHOLDER_WANT not in blk, f"blk={blk[:200]!r}")
+            try:
+                sys.path.insert(0, str(Path.home() / ".claude" / "tools" / "cross-index"))
+                import xi_cards
+                card = xi_cards.extract_card(hl.read_text(encoding="utf-8"))
+                ok("must-CARRY a valid xi card (kv-lint KV-2 in a vault-homed run)",
+                   card.get("kind") == "card", f"card={str(card)[:160]}")
+            except ImportError:
+                print("skip      xi_cards not importable here: card check not run")
+            n_before = hl.read_text(encoding="utf-8").count("\n## ")
+            rc404 = cmd_fetch(A(run=str(run), url="https://open.example/missing", name="gone", oa=""))
+            ok("must-NOT list a transport error (HTTP 404) for the user",
+               rc404 == 3 and hl.read_text(encoding="utf-8").count("\n## ") == n_before)
+            src = tmpp / "pasted_banned.txt"
+            src.write_text("a passage the user copied", encoding="utf-8")
+            cmd_paste(A(run=str(run), name="banned-user", oa="", origin="https://banned.example/doc", **{"from": str(src)}))
+            cmd_status(A(run=str(run)))
+            blk = hl.read_text(encoding="utf-8").split("\n## banned\n", 1)[-1].split("\n## ", 1)[0]
+            other = hl.read_text(encoding="utf-8").split("\n## banned_want\n", 1)[-1].split("\n## ", 1)[0]
+            ok("must-MARK an item handed back (paste --origin) and only that item",
+               DONE_STATE in blk and OPEN_STATE in other, f"blk={blk[-80:]!r}")
             # 2 open host: full text written + manifest sha
             rc = cmd_fetch(A(run=str(run), url="https://open.example/paper", name="open", oa=""))
             m = load_manifest(run)
             e = m["entries"].get("open", {})
             f = run / "sources" / "open.txt"
             ok("must-WRITE open host full text", rc == 0 and f.exists() and "propagation length of 200 um" in f.read_text(encoding="utf-8"))
+            # 2b a source fetched while its host was open, then the host is banned: status lists it
+            cmd_status(A(run=str(run)))
+            before = hl.read_text(encoding="utf-8").count("\n## open\n")
+            pol_banned = json.loads(json.dumps(pol))
+            for r in pol_banned["hosts"]:
+                if r["host"] == "open.example":
+                    r.update({"class": "agent_banned", "agent_surfaces": [], "max_per_run": 0,
+                              "licence_basis": "terms read later: no robots"})
+            (tmpp / "policy.json").write_text(json.dumps(pol_banned), encoding="utf-8")
+            try:
+                cmd_status(A(run=str(run)))
+                cmd_status(A(run=str(run)))
+            finally:
+                (tmpp / "policy.json").write_text(json.dumps(pol), encoding="utf-8")
+            after = hl.read_text(encoding="utf-8").count("\n## open\n")
+            ok("must-LIST a source whose host was banned after the fetch (once), and not while the host is open",
+               before == 0 and after == 1, f"before={before} after={after}")
+            oblk = hl.read_text(encoding="utf-8").split("\n## open\n", 1)[-1].split("\n## ", 1)[0]
+            ok("must-NOT mark a fetch from a now-banned host as handed back",
+               f"- {OPEN_STATE}" in oblk and DONE_STATE not in oblk, f"oblk={oblk[-80:]!r}")
             ok("must-STRIP script tags", "x" != f.read_text(encoding="utf-8").strip()[-1] and "<script>" not in f.read_text(encoding="utf-8"))
             ok("must-RECORD sha256 matching the file", e.get("sha256_file") == sha256_bytes(f.read_bytes()) and e.get("route") == "script")
             # the manifest hash is a hash of BYTES ON DISK: assert against read_bytes(), never read_text()
@@ -633,6 +858,32 @@ def selftest() -> int:
                "zero HTTP calls)", rc == 3 and len(calls) == n0, f"rc={rc} calls={len(calls) - n0}")
             rc = cmd_fetch(A(run=str(runy), url="https://landing.example/a2", name="shared", oa=""))
             ok("must-ALLOW the same fetch in a run with no logged script call (negative control)", rc == 0, f"rc={rc}")
+            # 4c two runs with the same folder name in different parents: separate scratch files
+            runp, runq = tmpp / "p" / "fetchrun", tmpp / "q" / "fetchrun"
+            for r_ in (runp, runq):
+                (r_ / "sources").mkdir(parents=True)
+            cmd_fetch(A(run=str(runp), url="https://landing.example/a1", name="same", oa=""))
+            cmd_fetch(A(run=str(runq), url="https://landing.example/a1", name="same", oa=""))
+            sp_p = load_manifest(runp)["entries"]["same"].get("scratch_path", "")
+            sp_q = load_manifest(runq)["entries"]["same"].get("scratch_path", "")
+            ok("must-SEPARATE scratch text of two runs that share a folder name",
+               bool(sp_p) and bool(sp_q) and sp_p != sp_q and Path(sp_p).exists() and Path(sp_q).exists(),
+               f"{sp_p} | {sp_q}")
+            # 4d a scratch copy overwritten after the fetch is refused by excerpt; an intact one is excerpted
+            for r_ in (runp, runq):
+                (r_ / "ledger.jsonl").write_text(json.dumps({"claim_id": "C1", "claim": "roughness", "source_id": "x",
+                    "cite_as": "x", "locator": "p.1", "access_tag": "partial",
+                    "support_span": "sub-nanometer roughness of 0.4 nm RMS", "source_text": "sources/same.txt"}) + "\n",
+                    encoding="utf-8")
+            if sp_p:
+                Path(sp_p).write_text("another run's document with sub-nanometer roughness of 0.4 nm RMS\n", encoding="utf-8")
+            cmd_excerpt(A(run=str(runp), window=30))
+            cmd_excerpt(A(run=str(runq), window=30))
+            st_p = load_manifest(runp)["entries"]["same"].get("retention_state")
+            st_q = load_manifest(runq)["entries"]["same"].get("retention_state")
+            ok("must-REFUSE to excerpt a scratch copy whose bytes changed since the fetch",
+               st_p == "pending-excerpt" and not (runp / "sources" / "same.txt").exists(), f"state={st_p}")
+            ok("must-EXCERPT an intact scratch copy (negative control)", st_q == "excerpt", f"state={st_q}")
             # 5 challenge: exit 3, exactly one call, no retry
             n0 = len(calls)
             rc = cmd_fetch(A(run=str(run), url="https://wall.example/x", name="wall", oa=""))
@@ -680,9 +931,9 @@ def selftest() -> int:
                 opened.append(u)
                 to = hops.get(u.replace("https://open.example/b", "https://doi.example/b"))
                 if u == "https://doi.example/b":
-                    raise urllib.error.HTTPError(u, 302, "Found", {"Location": "https://open.example/moved"}, None)
+                    raise urllib.error.HTTPError(u, 302, "Found", cast(Any, {"Location": "https://open.example/moved"}), None)
                 if to:
-                    raise urllib.error.HTTPError(u, 302, "Found", {"Location": to}, None)
+                    raise urllib.error.HTTPError(u, 302, "Found", cast(Any, {"Location": to}), None)
                 return _Resp(u)
 
             prev_open = _open_once
@@ -816,10 +1067,11 @@ def selftest() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=cast(str, __doc__).split("\n")[0])
     ap.add_argument("--selftest", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     f = sub.add_parser("fetch"); f.add_argument("--run", required=True); f.add_argument("--url", required=True); f.add_argument("--name", required=True); f.add_argument("--oa", default="")
+    f.add_argument("--want", default="", help="what the user should look at if this page is blocked (goes on 待你開啟清單.md)")
     l = sub.add_parser("local"); l.add_argument("--run", required=True); l.add_argument("--pdf", required=True); l.add_argument("--name", required=True); l.add_argument("--oa", default="")
     l.add_argument("--key", default="", help="identity key of the work (doi:… / arxiv:…), recorded in the manifest entry")
     l.add_argument("--variant", default="", choices=("",) + VARIANTS,
@@ -838,5 +1090,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    cast(Any, sys.stdout).reconfigure(encoding="utf-8")
     raise SystemExit(main())

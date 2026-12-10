@@ -11,8 +11,9 @@ tool never guesses an author, initial, title or year.
 
 HTTP goes through verify/fetchsrc.py (`_get`: per-hop host policy, polite User-Agent, arXiv
 pacing) and every first host is judged by connectors/access_policy.py BEFORE the request, with a
-per-invocation count so a host's `max_per_run` is respected (DataCite is an unlisted host: one
-call per invocation, a second DataCite DOI is flagged needs-manual-check, not fetched).
+per-invocation count so a host's `max_per_run` is respected (api.datacite.org has a policy row
+since 2026-12-07, max_per_run 300; before that it was unlisted and a second DataCite DOI was flagged
+needs-manual-check, not fetched).
 
 Why a script and not `inbox.py bib --apa`: `inbox.py bib` derives from every run in the vault with
 no input list and writes under Bibliography/; this takes an explicit id list (or one run's

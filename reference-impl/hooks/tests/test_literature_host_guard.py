@@ -29,6 +29,7 @@ LIVE_LOG = HOME / "telemetry" / "literature-host-nav.jsonl"
 LIVE_RECEIPTS = HOME / "telemetry" / "literature-host-guard.jsonl"
 
 spec = importlib.util.spec_from_file_location("literature_host_guard", HOOK)
+assert spec is not None and spec.loader is not None   # HOOK exists beside this test
 guard = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(guard)
 
@@ -43,7 +44,7 @@ PW = "mcp__playwright-headless__browser_navigate"
 FAILS: list[str] = []
 
 
-def check_that(name: str, cond: bool, detail="") -> None:
+def check_that(name: str, cond: bool, detail: object = "") -> None:
     if not cond:
         FAILS.append(f"{name}: {detail}" if detail else name)
     print(f"{'ok  ' if cond else 'FAIL'} {name}")
@@ -64,6 +65,12 @@ POLICY = {
         {"host": "landing2.example", "class": "landing_page", "agent_surfaces": ["webfetch"], "max_per_run": 2},
         {"host": "landing5.example", "class": "landing_page", "agent_surfaces": ["webfetch"], "max_per_run": 5},
         {"host": "opencap.example", "class": "open", "agent_surfaces": ["webfetch"], "max_per_run": 1},
+        {"host": "owned.example", "class": "landing_page", "agent_surfaces": ["script", "webfetch"], "max_per_run": 20,
+         "owner_tool": "python \"X:/owned/tool.py\" get <id> --json"},
+        {"host": "owned2.example", "class": "landing_page", "agent_surfaces": ["script", "webfetch"], "max_per_run": 20,
+         "owner_tool": "python \"X:/owned2/tool.py\" get <id> --json"},
+        {"host": "ownedcap.example", "class": "landing_page", "agent_surfaces": ["webfetch"], "max_per_run": 2,
+         "owner_tool": "python \"X:/ownedcap/tool.py\" get <id> --json"},
     ],
 }
 
@@ -421,6 +428,14 @@ if live:
          "tandfonline promoted from unmeasured to a banned row"),
         ("L-6h", WEBFETCH, "https://platform.claude.com/x", False, None,
          "claude.com stays unlisted: the code.claude.com row does not reach a sibling subdomain"),
+        # rows admitted 2026-11-29 under row_admission (official vendor documentation); before the edit both
+        # hosts were unlisted (no class logged), so the class assertion is what tells the edit happened
+        ("L-6m", WEBFETCH, "https://developers.google.com/search/docs/x", False, "open",
+         "developers.google.com is an open row"),
+        ("L-6n", "Bash", "https://developers.cloudflare.com/x/", False, "open",
+         "developers.cloudflare.com is an open row for a script"),
+        ("L-6o", CHROME, "https://developers.google.com/search/docs/x", True, "open",
+         "an admitted docs row grants no browser"),
     ]:
         ti = {"command": f"curl -s {url}"} if tool == "Bash" else {"url": url}
         denied, cls = logged(tool, ti)
@@ -438,6 +453,75 @@ if live:
     check_that("L-6i a promoted publisher left unmeasured_publisher_hosts (moved, not duplicated)",
                not {"www.tandfonline.com", "journals.sagepub.com"} & set(live.get("unmeasured_publisher_hosts") or []),
                live.get("unmeasured_publisher_hosts"))
+
+# ------------------------------------------------------------------ owner_tool route (2026-12-08)
+# rung 0 (example tests). Each pair: a row WITH owner_tool vs the same shape WITHOUT it; the asserted value is
+# whether the tool text appears, recorded as a bool on both sides.
+print("-- O: owner_tool routing (deny names it first; an allowed call gets a once-per-session notice)")
+OWNER = "X:/owned/tool.py"
+b = Box()
+d, reason, _ = b.run(CHROME, {"url": "https://owned.example/patent/1"})
+has_owner, pos_owner, pos_one = OWNER in reason, reason.find("0. this host has an owning tool"), reason.find("1. metadata")
+check_that("O-1 a browser deny on an owner row names the tool, as item 0 before item 1",
+           d and has_owner and -1 < pos_owner < pos_one, f"denied={d} has_owner={has_owner} pos0={pos_owner} pos1={pos_one}")
+d2, reason2, _ = Box().run(CHROME, {"url": "https://landing.example/x"})
+check_that("O-2 a deny on a row without owner_tool names no owning tool (negative control)",
+           d2 and "owning tool" not in reason2, f"denied={d2} owning_in_text={'owning tool' in reason2}")
+b = Box()
+n1, dn1 = b.notice(WEBFETCH, {"url": "https://owned.example/patent/1"}, "s-own")
+n2, dn2 = b.notice(WEBFETCH, {"url": "https://owned.example/patent/2"}, "s-own")
+check_that("O-3 an allowed WebFetch to an owner row gets a notice naming the tool, and is not denied",
+           (OWNER in n1) and not dn1, f"tool_in_notice={OWNER in n1} denied={dn1}")
+rc2 = b.run_raw(json.dumps({"tool_name": WEBFETCH, "tool_input": {"url": "https://owned.example/patent/9"},
+                            "session_id": "s-own"})).returncode
+check_that("O-4 the owner notice does not repeat for the same host in the same session (the call still exits 0)",
+           OWNER not in n2 and not dn2 and rc2 == 0, f"tool_in_second={OWNER in n2} denied={dn2} rc={rc2}")
+n2b, _ = b.notice(WEBFETCH, {"url": "https://owned2.example/p/1"}, "s-own")
+check_that("O-4b a SECOND owner host in the same session gets its own notice (budget keyed by host)",
+           "X:/owned2/tool.py" in n2b, f"tool2_in_notice={'X:/owned2/tool.py' in n2b}")
+n2c, _ = b.notice(WEBFETCH, {"url": "https://owned.example/patent/1"}, "s-own-other")
+check_that("O-4c the same host in ANOTHER session is told again (budget keyed by session)",
+           OWNER in n2c, f"tool_in_notice={OWNER in n2c}")
+n2d, _ = b.notice(WEBFETCH, {"url": "https://sub.owned.example/patent/1"}, "s-own")
+check_that("O-4d a subdomain of an already-noticed row shares that row's notice (keyed by the row's host)",
+           OWNER not in n2d, f"tool_in_notice={OWNER in n2d}")
+bm = Box()
+nm, _ = bm.notice("Bash", {"command": "curl -s https://owned.example/a https://owned.example/b"}, "s-multi")
+check_that("O-7 two URLs on the same owner host in one call print the notice once",
+           nm.count(OWNER) == 1, f"count={nm.count(OWNER)}")
+bd = Box()
+dd, rdd, _ = bd.run("Bash", {"command": "curl -s https://owned.example/patent/1 https://banned.example/x"}, "s-sup")
+nd, _ = bd.notice(WEBFETCH, {"url": "https://owned.example/patent/2"}, "s-sup")
+check_that("O-8 a deny in the same call supersedes the owner notice and leaves its budget unspent",
+           dd and OWNER in nd, f"denied={dd} later_notice={OWNER in nd}")
+bc = Box()
+cap_res = [bc.run(WEBFETCH, {"url": f"https://ownedcap.example/p/{i}"}, "s-cap-own") for i in range(3)]
+check_that("O-9 small-cap owner row: allowed twice, the third call is denied with the owner tool as item 0",
+           [r[0] for r in cap_res] == [False, False, True] and "X:/ownedcap/tool.py" in cap_res[2][1]
+           and "0. this host has an owning tool" in cap_res[2][1],
+           f"denied={[r[0] for r in cap_res]} item0={'0. this host has an owning tool' in cap_res[2][1]}")
+ne, _ = Box().notice("Bash", {"command": "git commit -m \"see https://owned.example/patent/1\""}, "s-echo")
+check_that("O-10 a shell call that only quotes an owner URL (no retrieval verb) gets no notice",
+           OWNER not in ne, f"tool_in_notice={OWNER in ne}")
+n3, _ = Box().notice("Bash", {"command": "python -c \"import urllib.request as u; u.urlopen('https://owned.example/patent/3')\""}, "s-own2")
+check_that("O-5 a shell retrieval of an owner host gets the notice too (the surface the 2026-12-08 bypass used)",
+           OWNER in n3, f"tool_in_notice={OWNER in n3}")
+n4, _ = Box().notice(WEBFETCH, {"url": "https://landing5.example/x"}, "s-own3")
+check_that("O-6 an allowed call to a row without owner_tool gets no owner notice (negative control)",
+           "owning tool" not in n4, f"owning_in_notice={'owning tool' in n4}")
+mutated = json.loads(json.dumps(POLICY))
+for r in mutated["hosts"]:
+    if r["host"] == "owned.example":
+        r.pop("owner_tool")
+n5, _ = Box(policy=mutated).notice(WEBFETCH, {"url": "https://owned.example/patent/1"}, "s-own4")
+check_that("O-M the same call with owner_tool REMOVED from the row prints no owner notice (O-3 read the field)",
+           OWNER not in n5 and "owning tool" not in n5, f"tool_in_notice={OWNER in n5}")
+if live is not None:
+    prow = guard.row_for("patents.google.com", live) or {}
+    otext = guard.owner_tool(prow)
+    check_that("O-L the live patents.google.com row names pgb lookup", "pgb.py\" lookup" in otext,
+               f"owner_tool={otext[:80]!r}")
+    # (the origin prints here whether the named tool exists on its machine; the public kit ships no such tool)
 
 before = (LIVE_LOG.stat().st_size if LIVE_LOG.exists() else -1, LIVE_RECEIPTS.stat().st_size if LIVE_RECEIPTS.exists() else -1)
 Box().run(WEBFETCH, {"url": "https://banned.example/x"})

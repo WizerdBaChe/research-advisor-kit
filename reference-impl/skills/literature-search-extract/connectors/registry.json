@@ -230,7 +230,7 @@
         "base_url": "https://export.arxiv.org/api/query",
         "resolve": "https://arxiv.org/abs/<id>",
         "pacing": "1 request per 3 seconds, ONE connection at a time (arXiv ToU, verified 2026-08-27). Never parallelise; never retry-loop a 429 — back off once, retry once, then degrade per the ladder.",
-        "contact_header": "User-Agent carries mailto:<user's address> for arxiv.org and export.arxiv.org ONLY — see verify/citecheck.py CONTACT_BY_HOST"
+        "contact_header": "User-Agent carries mailto:<user's address> for arxiv.org and export.arxiv.org ONLY — see connectors/access_policy.py contact_for (address from env LSE_CONTACT_EMAIL)"
       },
       "secrets": {
         "env_file": null,

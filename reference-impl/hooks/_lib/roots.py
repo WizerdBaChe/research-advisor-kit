@@ -11,7 +11,9 @@ differs (a member's is written by `healthcheck.py bind`, schema `hk-host/1`).
 
 Names: CLAUDE_HOME, HOME (always known), WORK_ROOT, SHARE_ROOT, DATA_ROOT, and the
 data-folder roles of the packager (`notes-vault`, `research`, ...; key NOTES_VAULT,
-RESEARCH, ...), which fall back to DATA_ROOT/<role> when not set on their own.
+RESEARCH, ...). On a member host.toml (no role of its own) an unset role falls back to
+DATA_ROOT/<role>; a host.toml that lists roles of its own (the giver's) has no fallback, so an
+unlisted role is None (user ruling 2026-11-28).
 
 An unset key is None (the caller decides: skip the feature, or UNDETERMINED in a
 test). A MISSING host.toml is different and loud (HostFileMissing): a guard that
@@ -77,8 +79,26 @@ def root(name: str) -> Path | None:
         return _as_root(facts[key])
     if key in ("WORK_ROOT", "SHARE_ROOT", "DATA_ROOT"):
         return None
-    base = _as_root(facts.get("DATA_ROOT"))  # a data-folder role defaults under DATA_ROOT
+    if _declares_own_roles(facts):
+        return None  # roles are listed one by one here: an unlisted one (a typo) is unset, never DATA_ROOT/<typo>
+    base = _as_root(facts.get("DATA_ROOT"))  # a member's role defaults under DATA_ROOT (CORE-SPEC §5)
     return base / name.lower().replace("_", "-") if base else None
+
+
+# Keys every host.toml may carry that are not data-folder roles (CORE-SPEC §5 member tokens).
+# Same set as roots.ps1 $HkBaseKeys (twin parity: roots-selftest.ps1).
+_BASE_KEYS = frozenset({"SCHEMA", "CLAUDE_HOME", "HOME", "PY", "WORK_ROOT", "SHARE_ROOT", "DATA_ROOT", "ADAPT_HEADER",
+                        "SHELL", "OS", "CONSOLE_ENCODING", "RECORD_PREFIX"})
+
+
+def _declares_own_roles(facts: dict) -> bool:
+    """True when host.toml sets at least one data-folder role of its own (a key outside _BASE_KEYS and TOOL_*
+    holding an absolute path), as the giver's does. Then every role is expected to be listed and the
+    DATA_ROOT/<role> default is off (user ruling 2026-11-28, nits proposal item 7: a typo such as
+    `${NOTES_VALT}` must not resolve). A member's host.toml (base keys plus non-path facts such as `shell`,
+    `record_prefix`) keeps the default its shipped spec promises."""
+    return any(k not in _BASE_KEYS and not k.startswith("TOOL_") and _as_root(v) is not None
+               for k, v in facts.items())
 
 
 def raw(name: str):

@@ -51,6 +51,7 @@ _lib_cache: dict | None = None
 _pdf_sha_cache: dict[str, str] = {}
 
 
+# AP-74 not-same-as: tools/pending-items/pending.py::_is_pointer — that one reads the tail lines of a shrunk record file (end: + body: git show); this one tests a page-reference string for a scheme prefix
 def is_pointer(ref) -> bool:
     return isinstance(ref, str) and ref.startswith(PREFIXES)
 

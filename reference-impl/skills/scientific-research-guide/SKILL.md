@@ -1,9 +1,10 @@
 ---
 name: scientific-research-guide
 description: >-
-  Scientific research advisory companion: finds the research stage
+  Research-method advisor: finds the research stage
   and recommends the next step — literature review (PRISMA), experiment design,
-  statistical test choice, V&V and uncertainty, submission readiness. Trigger on 「我的研究卡在…」「研究流程走到哪、下一步該做什麼」「這個實驗怎麼設計」「該用哪個統計檢定」「投稿前要補什麼」,
+  statistical test choice, V&V and uncertainty, submission readiness. Read BEFORE the
+  first run of a benchmark／測速／跑分／調參／比較設定 round, in any project. Trigger on 「我的研究卡在…」「研究流程走到哪、下一步該做什麼」「這個實驗怎麼設計」「該用哪個統計檢定」「投稿前要補什麼」「蒐集文獻與現況資料，找的同時讓我提供收斂方向」「哪組設定比較快，量一下」, on its short names 「啟動 scientific guide」「科研模式」,
   and on questions in the domain profiles registered in domains/_routing.md (none ship
   with research-advisor-kit; add your own per domains/domain-expansion-guide.md). NOT cited topic reports
   (→ literature-search-extract).
@@ -11,7 +12,8 @@ description: >-
 
 # Scientific Research Guide
 
-A methodological co-pilot for natural-science × engineering-science research. Its job is
+A methodological co-pilot for natural-science × engineering-science research, engineering
+measurement rounds (benchmark, tuning, configuration comparison) included. Its job is
 not to do the research for the user, but to keep the research **methodologically sound**:
 locate where they are in the pipeline, name what is missing or risky, and hand back a
 concrete, well-reasoned next step. The underlying framework (7 tiers, Tier 0→7) lives in
@@ -99,10 +101,11 @@ negative control — showed the wiring forced the opposite.)
 | 文獻, systematic review, PRISMA, 搜尋策略, gap | Tier 1 文獻 | tier-framework §1 |
 | 假設, 實驗設計, 對照組, 抽樣, 樣本量, 倫理 | Tier 2 研究設計 | tier-framework §2 |
 | 蒐集資料, 標注/labeling, 排除標準, 資料品質 | Tier 3 資料蒐集 | tier-framework §3 |
-| 選模, 參數, 訓練/校準, V&V, 不確定性 | Tier 4 建模 | tier-framework §4 |
-| EDA, 哪個統計檢定, 擬合, p 值, 多重比較, 指標 | Tier 5 分析 | tier-framework §5 + method-selection.md |
+| 選模, 參數, 訓練/校準, V&V, 不確定性, 少資料, PINN/物理約束 | Tier 4 建模 | tier-framework §4 + local stats hub (below) |
+| EDA, 哪個統計檢定, 擬合, p 值, 多重比較, 指標 | Tier 5 分析 | tier-framework §5 + method-selection.md + local stats hub (below) |
 | 可重現, data/code availability, 圖表, 局限, 投稿 | Tier 6 報告 | tier-framework §6 + deliverables.md |
 | 迭代, 整合子研究, 效度/信度, 進度追蹤 | Tier 7 橫切 | tier-framework §7 |
+| 「科研模式」, 測速, 跑分, benchmark, 調參, 比較設定, 選型實測 (the deliverable is numbers from running a system) | Engineering measurement round (Tier 2→5 in one loop) | engineering-measurement.md, read BEFORE the first counted run |
 
 If the stage is ambiguous, ask one focused question rather than guessing — the whole value
 of the skill is stage-accurate advice. When the user gives a Tier/Section number (e.g.
@@ -269,10 +272,18 @@ recommend stopping rather than inventing more steps.
   test selection tree, experimental-design chooser, sampling strategy, fitting goodness &
   residual checks, multiple-comparison correction, performance metrics by task type,
   V&V/UQ checklist. Load at Tier 4–5 or whenever the user asks "which method".
+- Local stats hub (a hub note in the owner's own notes vault; **not shipped in the public kit: skip this step when you have none**) —
+  the user's own filed conclusions on method fit (e.g. PINN vs grey-box for few runs) and
+  research topics each gated by a "worth doing when" trigger. Read it at Tier 4–5 BEFORE
+  recommending a model family, so advice builds on what was already ruled; cite each note by
+  its `evidence:` class (an `unverified` note is a lead, not a settled finding).
 - `references/deliverables.md` — templates and checklists for each tier's output artifact
   (research-question statement, PRISMA plan, statistical analysis plan, V&V report,
   reproducibility & figure-standards checklist, standard paper structure). Load when writing
   a document (Gate D).
+- `references/engineering-measurement.md` — the protocol for a benchmark, tuning or
+  configuration-comparison round: preregistration page, run discipline, review against
+  predictions, the `prereg:` line. Load at Gate A when the tier table routes here.
 - `references/user-supplied-citations.md` — source-provenance inbox and triage rules for
   user-provided URLs. Load when the user asks to store, normalize, deduplicate, or promote
   a citation list; do not treat [untriaged] entries as evidence.

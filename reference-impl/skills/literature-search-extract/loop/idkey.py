@@ -42,7 +42,7 @@ try:
 except ImportError:  # pragma: no cover - the loop refuses to guess identifiers without it
     idutils = None
 
-sys.stdout.reconfigure(encoding="utf-8")
+getattr(sys.stdout, "reconfigure", lambda **_: None)(encoding="utf-8")   # a test may have swapped in a StringIO
 
 SCHEMES = ("doi", "arxiv", "isbn", "patent", "pmid", "unresolved")
 KEY_RE = re.compile(r"^(doi|arxiv|isbn|patent|pmid|unresolved):\S+$")

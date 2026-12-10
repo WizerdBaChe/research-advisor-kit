@@ -22,6 +22,9 @@ lifecycle, §3.11 forcing functions, §6.3 LSEL-04). Invariants are cited as INV
                                                         every run / claim / consumer / SRG row / PaperSurvey run that
                                                         cites the key; COLLISION when two bases share one unresolved hash
   python runs.py bridge                                 render references/bridge.md from the registry rows (derived)
+  python runs.py bridge-check [--dir SKILL_TREE]        bridge freshness only (R4); exit 1 + `FAIL R4` lines when stale,
+                                                        2 + `UNDETERMINED R4` when --dir holds neither file
+                                                        (the commit-time gate tools/git-hooks/check_derived_fresh.py runs it)
   python runs.py list | readme                          list runs / regenerate README.md
   python runs.py --selftest                             two-sided: tests/fixtures/good-run must pass, bad-run must FAIL
 
@@ -54,8 +57,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8")
-sys.stderr.reconfigure(encoding="utf-8")
+for _stream in (sys.stdout, sys.stderr):   # a caller (a test) may have swapped in a StringIO
+    getattr(_stream, "reconfigure", lambda **_: None)(encoding="utf-8")
+del _stream
 
 HERE = Path(__file__).resolve().parent
 SKILL_DIR = HERE.parent
@@ -342,8 +346,34 @@ def footer_lines(run: dict) -> list[str]:
     return lines
 
 
+def related_target(related: str) -> str | None:
+    """The vault link target for a `related` id, as Obsidian resolves links: a bare
+    `[[run-id]]` matches only an alias and does NOT open (kv-lint KV-4, calibrated
+    2026-11-28 against `obsidian unresolved`), so the target is a real file.
+    Accepted PaperSurvey run `<Paper>` -> its keypoint note (else narrative-record);
+    calibration copy `<Paper>__<label>` -> `<Paper>/<label>/narrative-record`;
+    a domain-profile basename -> itself. None when nothing resolves (V6 warns)."""
+    if PAPERSURVEY_HOME is not None:
+        acc = PAPERSURVEY_HOME / related
+        for name in (f"{related}_keypoint", "narrative-record", "reading-record"):
+            if (acc / f"{name}.md").exists():
+                return name if name.endswith("_keypoint") else f"{related}/{name}"
+        if "__" in related:
+            paper, label = related.split("__", 1)
+            cal = PAPERSURVEY_HOME / "_calibration" / paper / label
+            for name in ("narrative-record", "reading-record"):
+                if (cal / f"{name}.md").exists():
+                    return f"{paper}/{label}/{name}"
+    if SRG_DOMAINS.exists() and list(SRG_DOMAINS.rglob(f"{related}.md")):
+        return related
+    return None
+
+
 def wikilink_for(related: str) -> str:
-    return f"[[{related}]]"
+    target = related_target(related)
+    if target is None or target == related:
+        return f"[[{related}]]"
+    return f"[[{target}|{related}]]"
 
 
 def record_md(run: dict, run_dir: Path) -> str:
@@ -684,10 +714,9 @@ def check_run(run_dir: Path) -> list[tuple[str, str, str]]:
     if run["run"]["state"] != "open" and rec.exists():
         if "閉路 (loop)" not in rec.read_text(encoding="utf-8"):
             out.append(("WARN", "V5", "record.md has no loop footer (run_id · keys · review-when)"))
-    # V6 related wikilinks resolve (PaperSurvey run dirs or SRG profile basenames)
+    # V6 related wikilinks resolve (PaperSurvey run notes, calibration copies or SRG profile basenames)
     for rel in run.get("related") or []:
-        ok = (PAPERSURVEY_HOME is not None and (PAPERSURVEY_HOME / rel).exists()) or list(SRG_DOMAINS.rglob(f"{rel}.md")) if SRG_DOMAINS.exists() else False
-        if not ok:
+        if related_target(rel) is None:
             out.append(("WARN", "V6", f"related '{rel}' resolves to neither a PaperSurvey run nor a domain profile"))
     # V7 reuse_check (F-1 gate — D-L18)
     rc = run.get("reuse_check") or {}
@@ -779,8 +808,24 @@ def print_findings(findings, as_json=False) -> int:
     return 2 if fails else 0
 
 
-def registry_sha() -> str:
-    return hashlib.sha256(_REGISTRY().read_bytes()).hexdigest()
+def registry_sha(registry: Path | None = None) -> str:
+    # CRLF folded to LF: the commit-time gate hashes the index blob (LF by .gitattributes) and
+    # `bridge` the working file, which an editor may have saved with CRLF; both must agree
+    return hashlib.sha256((registry or _REGISTRY()).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def bridge_findings(registry: Path, bridge: Path) -> list[tuple[str, str, str]]:
+    """R4 alone: is the bridge rendered from these registry bytes? One home for the freshness
+    verdict, read by `check --registry` and by `bridge-check` (the commit-time freshness gate)."""
+    if not bridge.exists():
+        return [("WARN", "R4", "references/bridge.md not rendered yet — run `runs.py bridge`")]
+    head = bridge.read_text(encoding="utf-8")[:1500]
+    m = re.search(r"generated-from: consumers/registry.json sha256:([0-9a-f]{64})", head)
+    if not m:
+        return [("FAIL", "R4", "references/bridge.md has no generated-from line — it must be rendered by `runs.py bridge`")]
+    if m.group(1) != registry_sha(registry):
+        return [("FAIL", "R4", "references/bridge.md is stale against consumers/registry.json — run `runs.py bridge`")]
+    return []
 
 
 def check_registry() -> list[tuple[str, str, str]]:
@@ -806,16 +851,26 @@ def check_registry() -> list[tuple[str, str, str]]:
                 out.append(("FAIL", "R3", f"{row.get('id')}: illegal status transition {a_} -> {b_} (design §3.8.1)"))
         if row.get("direction") in ("store", "indirect") and row.get("status") != "live":
             out.append(("FAIL", "R3", f"{row.get('id')}: direction {row['direction']} rows are live by definition"))
-    if BRIDGE.exists():
-        head = BRIDGE.read_text(encoding="utf-8")[:1500]
-        m = re.search(r"generated-from: consumers/registry.json sha256:([0-9a-f]{64})", head)
-        if not m:
-            out.append(("FAIL", "R4", "references/bridge.md has no generated-from line — it must be rendered by `runs.py bridge`"))
-        elif m.group(1) != registry_sha():
-            out.append(("FAIL", "R4", "references/bridge.md is stale against consumers/registry.json — run `runs.py bridge`"))
+    return out + bridge_findings(REGISTRY, BRIDGE)
+
+
+def cmd_bridge_check(a) -> int:
+    """Freshness only, for a skill tree at --dir (default: this skill). Prints `FAIL R4 ...` and
+    exits 1 when the bridge is stale or its registry is gone while the bridge is there; 0 otherwise
+    (a WARN included). Neither file under --dir means --dir is not a skill tree (a caller's layout
+    changed): `UNDETERMINED`, exit 2, never a stale verdict a rebuild could not clear."""
+    root = Path(a.dir) if a.dir else SKILL_DIR
+    registry, bridge = root / "consumers" / "registry.json", root / "references" / "bridge.md"
+    if not registry.exists() and not bridge.exists():
+        print(f"UNDETERMINED R4 neither consumers/registry.json nor references/bridge.md under {root}")
+        return 2
+    if not registry.exists():
+        found = [("FAIL", "R4", "consumers/registry.json is missing, so references/bridge.md cannot be judged")]
     else:
-        out.append(("WARN", "R4", "references/bridge.md not rendered yet — run `runs.py bridge`"))
-    return out
+        found = bridge_findings(registry, bridge)
+    for sev, rule, msg in found:
+        print(f"{sev} {rule} {msg}")
+    return 1 if any(sev == "FAIL" for sev, _, _ in found) else 0
 
 
 def cmd_check(a) -> int:
@@ -1123,11 +1178,13 @@ def main(argv=None) -> int:
     ad = sub.add_parser("adopt"); ad.add_argument("run_dir")
     af = sub.add_parser("affected"); af.add_argument("key"); af.add_argument("--scan-srg", action="store_true"); af.add_argument("--scan-papersurvey", action="store_true"); af.add_argument("--json", action="store_true")
     sub.add_parser("bridge"); sub.add_parser("list"); sub.add_parser("readme")
+    bc = sub.add_parser("bridge-check"); bc.add_argument("--dir", default="", help="a skill tree to judge (default: this skill)")
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
     return {"init": cmd_init, "open": cmd_open, "register": cmd_register, "find": cmd_find, "check": cmd_check,
-            "adopt": cmd_adopt, "affected": cmd_affected, "bridge": cmd_bridge, "list": cmd_list,
+            "adopt": cmd_adopt, "affected": cmd_affected, "bridge": cmd_bridge,
+            "bridge-check": cmd_bridge_check, "list": cmd_list,
             "readme": cmd_readme}.get(a.cmd, lambda _: (ap.print_help(), 1)[1])(a)
 
 
