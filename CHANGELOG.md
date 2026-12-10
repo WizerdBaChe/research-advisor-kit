@@ -54,7 +54,7 @@ new, see `docs/BUILD-SPEC.md` §9. The origin's own working-document paths and s
 - `verify/run_controls.py`: 19 / 19 (K1k 112 cases, 92 without PyMuPDF; K2 78 passed, 3 skipped, 77 / 4 without
   PyYAML: the third skip is a test that needs the origin's unshipped `tools/copy-census`). K2 now expects those counts.
 - Fresh clone under an empty home and with each optional dependency blocked: `verify/fresh_clone_run.txt`.
-- `verify/unshipped_paths.txt`: 28 paths added (origin files and runtime logs the shipped text cites and the
+- `verify/unshipped_paths.txt`: 29 paths added (origin files and runtime logs the shipped text cites and the
   kit does not ship); the path census reports 0 unlisted.
 - The routing baseline (`evals/routing-baseline.json`) was recomputed on the built kit: byte-identical apart from the date,
   so the overlay file is unchanged.

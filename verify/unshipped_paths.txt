@@ -91,6 +91,7 @@ telemetry/notice-budget.jsonl	runtime-output
 cache/notice-budget/	runtime-output
 ops/30-judgment.md	origin-history
 tools/research-graph/	origin-tool
+tools/copy-census/	origin-tool
 outputs/researcher-tw-borrow-review-2026-09-14.md	origin-history
 outputs/system-design-12lines-20261130/fetchrun/sources/manifest.json	origin-history
 outputs/system-design-12lines-20261130/fetchrun/待你開啟清單.md	origin-history
