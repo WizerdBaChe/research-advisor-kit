@@ -1,0 +1,34 @@
+# K3 (test_literature_host_guard.py) run two ways, 2026-12-10, on reference-impl at cbcd9e7 (E19/E20b: O-L runs only while the patents.google.com row still carries the shipped placeholder)
+# [shipped] = the repo's reference-impl as shipped; [deleted] = a scratch copy whose patents.google.com row has its owner_tool field removed
+[shipped] ok   O-1 a browser deny on an owner row names the tool, as item 0 before item 1
+[shipped] ok   O-2 a deny on a row without owner_tool names no owning tool (negative control)
+[shipped] ok   O-3 an allowed WebFetch to an owner row gets a notice naming the tool, and is not denied
+[shipped] ok   O-4 the owner notice does not repeat for the same host in the same session (the call still exits 0)
+[shipped] ok   O-4b a SECOND owner host in the same session gets its own notice (budget keyed by host)
+[shipped] ok   O-4c the same host in ANOTHER session is told again (budget keyed by session)
+[shipped] ok   O-4d a subdomain of an already-noticed row shares that row's notice (keyed by the row's host)
+[shipped] ok   O-7 two URLs on the same owner host in one call print the notice once
+[shipped] ok   O-8 a deny in the same call supersedes the owner notice and leaves its budget unspent
+[shipped] ok   O-9 small-cap owner row: allowed twice, the third call is denied with the owner tool as item 0
+[shipped] ok   O-10 a shell call that only quotes an owner URL (no retrieval verb) gets no notice
+[shipped] ok   O-5 a shell retrieval of an owner host gets the notice too (the surface the 2026-12-08 bypass used)
+[shipped] ok   O-6 an allowed call to a row without owner_tool gets no owner notice (negative control)
+[shipped] ok   O-M the same call with owner_tool REMOVED from the row prints no owner notice (O-3 read the field)
+[shipped] ok   O-L the live patents.google.com row names pgb lookup
+[shipped] ALL TESTS PASSED
+[deleted] ok   O-1 a browser deny on an owner row names the tool, as item 0 before item 1
+[deleted] ok   O-2 a deny on a row without owner_tool names no owning tool (negative control)
+[deleted] ok   O-3 an allowed WebFetch to an owner row gets a notice naming the tool, and is not denied
+[deleted] ok   O-4 the owner notice does not repeat for the same host in the same session (the call still exits 0)
+[deleted] ok   O-4b a SECOND owner host in the same session gets its own notice (budget keyed by host)
+[deleted] ok   O-4c the same host in ANOTHER session is told again (budget keyed by session)
+[deleted] ok   O-4d a subdomain of an already-noticed row shares that row's notice (keyed by the row's host)
+[deleted] ok   O-7 two URLs on the same owner host in one call print the notice once
+[deleted] ok   O-8 a deny in the same call supersedes the owner notice and leaves its budget unspent
+[deleted] ok   O-9 small-cap owner row: allowed twice, the third call is denied with the owner tool as item 0
+[deleted] ok   O-10 a shell call that only quotes an owner URL (no retrieval verb) gets no notice
+[deleted] ok   O-5 a shell retrieval of an owner host gets the notice too (the surface the 2026-12-08 bypass used)
+[deleted] ok   O-6 an allowed call to a row without owner_tool gets no owner notice (negative control)
+[deleted] ok   O-M the same call with owner_tool REMOVED from the row prints no owner notice (O-3 read the field)
+[deleted] note O-L skipped: the patents.google.com row no longer carries the shipped placeholder (adapted: owner_tool='')
+[deleted] ALL TESTS PASSED

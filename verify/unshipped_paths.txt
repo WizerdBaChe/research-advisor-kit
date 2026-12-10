@@ -75,7 +75,6 @@ rules/tree-walk-reparse.md	origin-history
 rules/capability-default-on.md	origin-history
 ops/05-authority.md	origin-history
 ops/references/notice-lifecycle.md	origin-history
-references/user-spectrum/voice.md	personal-data
 references/writing-norms/claim-reach.md	origin-history
 references/writing-norms/paragraph-plan.md	origin-history
 skills/system-design/references/symptom-to-pattern.md	origin-history
