@@ -46,7 +46,7 @@ The kit splits the two jobs between two roles:
 **Citation check: change one number and it is caught**<br>
 <sub>Same evidence ledger: the original span passes; with 22 μm changed to 48 μm it fails (the span is not in the source)</sub>
 
-<img src="docs/assets/panel-citecheck.png" alt="Full output of two citecheck runs: same claim and same source text; when the span is found in the source, support is OK; after changing 22 to 48 um it is not found and support is FAIL, with a numeric FAIL and several WARN lines." width="100%">
+<img src="docs/assets/panel-citecheck.png" alt="Full output of two citecheck runs: same claim and same source text; when the span is found in the source, support is OK; after changing 22 to 48 um it is not found and support is FAIL; numeric is OK in the first run (0 FAIL, 4 WARN in all) and a WARN in the second (1 FAIL, 5 WARN in all)." width="100%">
 
 </td>
 <td width="50%" valign="top">
@@ -91,7 +91,7 @@ Read AGENTS.md in https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.2.
 1. Run verify/run_controls.py first, compare the result with verify/controls_run.txt and tell me;
 2. List the settings in docs/BUILD-SPEC.md §8 that must map to my environment (folders, environment variables, the two hook registrations) and wait for my confirmation;
 3. After I confirm, install the two skills, the hooks and the tools into my ~/.claude.
-Do not change any check's verdict and do not edit hooks/literature-host-policy.json; report any mismatch to me.
+Do not change any check's verdict and do not edit hooks/literature-host-policy.json (the one exception: the owner_tool placeholder on the patents.google.com row; ask me first whether to point it at my own tool or delete it, and change it only after I say yes); report any mismatch to me.
 ```
 
 ### Calling it once installed
@@ -160,7 +160,7 @@ flowchart LR
 
 - **New in v1.2.0:**
   - The advisor routes engineering measurement rounds (a benchmark, tuning, comparing configurations, a hands-on model choice) to `references/engineering-measurement.md` BEFORE the first counted run: a one-page preregistration, run discipline, a review against predictions and a `prereg:` line; tier 4-5 model-choice questions get one more routing row. The origin's "local stats hub" note is not shipped; without one, skip that step.
-  - Literature host hook: a policy row may carry `owner_tool` (the local tool that owns retrieval from that host); a deny names it first, and an allowed retrieval gets one notice per session and host. The shipped patents.google.com row points at an origin tool, so it is a placeholder: point it at your own tool or delete the field. The policy file goes 59 -> 64 rows (DataCite metadata API, the official Google and Cloudflare documentation hosts, two AWS hosts banned for agent access).
+  - Literature host hook: a policy row may carry `owner_tool` (the local tool that owns retrieval from that host); a deny names it first, and an allowed retrieval gets one notice per session and host. The shipped patents.google.com row points at an origin tool, so it is a placeholder: point it at your own tool or delete the field. The policy file goes 59 -> 64 rows (DataCite metadata API, the official Google and Cloudflare documentation hosts, two AWS hosts banned for agent access). `row_admission` records the origin owner's standing ruling, not yours: your agent needs your own ruling before using it to add a host row.
   - `fetchsrc.py` writes `待你開啟清單.md` into every run (a Traditional Chinese list for the user: each refused source, why, and how to hand it back); `citecheck.py` asks DataCite after a Crossref 404 (Zenodo and similar).
   - The contact variable is now `LSE_CONTACT_EMAIL` (still opt-in, arXiv only, empty by default); the key-file hook is anchored on the credential name, K4 still 57 / 57.
   - Acceptance: 19 / 19 controls (K1k 112 cases, 92 without PyMuPDF; K2 78 passed, 3 skipped).

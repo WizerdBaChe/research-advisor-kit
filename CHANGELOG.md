@@ -26,7 +26,8 @@ new, see `docs/BUILD-SPEC.md` §9. The origin's own working-document paths and s
 - `hooks/literature-host-policy.json`: 59 -> 64 host rows: `api.datacite.org` (metadata API); the official Google and
   Cloudflare developer-documentation hosts (class `open`) admitted under the new `row_admission` block, which lets
   the main loop add a vendor-documentation host with an open licence without asking; `builder.aws.com` and
-  `aws.amazon.com` as `agent_banned` after their site terms were read.
+  `aws.amazon.com` as `agent_banned` after their site terms were read. `row_admission` records the ORIGIN owner's
+  standing ruling (2026-11-29): a reader's agent needs the reader's own ruling before using it.
 - `verify/fetchsrc.py` writes `待你開啟清單.md` (a Traditional Chinese list for the user) into each run: every source
   the program was refused (policy, challenge, host banned after the fetch) with why and how to hand it back; a
   banned fetch is never marked handed back.
@@ -53,7 +54,10 @@ new, see `docs/BUILD-SPEC.md` §9. The origin's own working-document paths and s
 
 - `verify/run_controls.py`: 19 / 19 (K1k 112 cases, 92 without PyMuPDF; K2 78 passed, 3 skipped, 77 / 4 without
   PyYAML: the third skip is a test that needs the origin's unshipped `tools/copy-census`). K2 now expects those counts.
-- Fresh clone under an empty home and with each optional dependency blocked: `verify/fresh_clone_run.txt`.
+- Fresh clone under an empty home and with each optional dependency blocked: `verify/fresh_clone_run.txt`
+  (with the build machine's packages; no minimal-venv run at v1.2.0).
+- K3 run two ways for the `owner_tool` placeholder (O-L runs while it is present, skips after it is adapted or the
+  field is deleted): `verify/k3_owner_tool_run.txt`.
 - `verify/unshipped_paths.txt`: 29 paths added (origin files and runtime logs the shipped text cites and the
   kit does not ship); the path census reports 0 unlisted.
 - The routing baseline (`evals/routing-baseline.json`) was recomputed on the built kit: byte-identical apart from the date,

@@ -27,7 +27,7 @@ hosts whose terms forbid agents and hands anti-bot challenges to the user.
 
 | component | path (under `reference-impl/`) | role |
 |---|---|---|
-| advisor | `skills/scientific-research-guide/` | SKILL.md (gates), `references/` (tier framework, method selection, deliverables, user-supplied citations inbox rules), `domains/` (empty manifest, template, expansion guide), `tools/` (profile-lint, routing_sim, eval-impact, profile_frontmatter), `evals/` (five domain-free cases + lint fixtures) |
+| advisor | `skills/scientific-research-guide/` | SKILL.md (gates), `references/` (tier framework, method selection, engineering-measurement rounds, deliverables, user-supplied citations inbox rules), `domains/` (empty manifest, template, expansion guide), `tools/` (profile-lint, routing_sim, eval-impact, profile_frontmatter), `evals/` (five domain-free cases + lint fixtures) |
 | librarian | `skills/literature-search-extract/` | SKILL.md (P1-P5), `references/`, `connectors/` (registry, probe, access_policy, local corpus tools), `verify/` (citecheck, fetchsrc, pagestore, spannorm, staleclaim), `loop/` (run store, identity keys, reflux, inbox, schemas, tests), `consumers/` (caller registry) |
 | host access hook | `hooks/literature_host_guard.py`, `hooks/literature-host-policy.json` | PreToolUse deny of agent fetches to `agent_banned` / `institutional_only` hosts and of browser surfaces the policy does not grant |
 | secret hook | `hooks/secret_file_guard.py`, `tools/secret-guard-test/` | PreToolUse deny of reads that would print `connectors/.env` values |
@@ -96,7 +96,10 @@ output), `record.md` (the human record; the index is built from it), `sources/ma
 Retention follows the host policy row: `full` for open hosts, `excerpt` for landing pages and unlisted
 hosts (the full text stays in scratch, `fetchsrc.py excerpt` derives windows around the ledger's spans).
 Worked fixtures: `skills/literature-search-extract/loop/tests/fixtures/good-run/` (must pass) and
-`bad-run/` (must fail).
+`bad-run/` (must fail). Since v1.2.0 `fetchsrc.py` also writes `待你開啟清單.md` into the run folder when a
+fetch is refused (policy, challenge, host banned after the fetch): a Traditional Chinese list for the user with
+each blocked URL, why a program may not read it and how to hand it back; a URL already listed keeps one entry,
+and a transport error (404, 5xx, timeout) is not listed.
 
 ## 5. Gate design (applies to every gate here)
 
@@ -153,7 +156,7 @@ Machine tolerance: Python 3.12 or newer (tested on 3.12.7; 3.11 not tested), pyt
 
 Not counted (reported as `UNDT`): `connectors/local_find.py --selftest` and `connectors/textbook_ocr.py
 --selftest` need a local textbook library; on a machine without one they exit non-zero and the transcript
-says so. The expected final line on a clean machine is `19/19 controls ok, 2 undetermined (not counted)`.
+says so. The expected final line on a clean machine is `19/19 controls ok, 2 undetermined (not counted)` (recorded with the build machine's packages; no minimal-venv run at v1.2.0).
 Every control reads the repo's files only: `run_controls.py` sets `CLAUDE_CONFIG_DIR` to an empty scratch
 folder and `LSE_HOST_POLICY` to the shipped policy file, so an installed `~/.claude` cannot change a verdict.
 Packages: `verify/requirements.txt`.
@@ -218,7 +221,11 @@ right one) is a human check; the controls prove the gates, not the judgement.
 - **The host policy is the user's file.** Rows describe one deployment's measured facts (an institutional
   subscription, a measured challenge). The institution field ships as `<your institution>`; with a different
   institution every institutional row is void until re-checked. Propose row changes to your user; never
-  edit a row to get past a deny.
+  edit a row to get past a deny. One shipped exception, still proposed first: the patents.google.com row's
+  `owner_tool` is a placeholder for a tool of the origin install that is not shipped (E19); point it at your
+  user's own tool or delete the field once they agree (the guard test O-L runs only while the placeholder is
+  present, so K3 does not fail afterwards). The `row_admission` block records the origin owner's standing ruling
+  (2026-11-29), not your user's: do not use it to add a row without their own ruling.
 - **Domain routing starts empty.** `domains/_routing.md` ships with the rules (How Gate A uses this
   manifest, Clusters, Known keyword overlaps, Maintenance) and an empty manifest table. To add the first
   profile: (1) read `domains/domain-expansion-guide.md` (when a profile is warranted, the 7-node structure,

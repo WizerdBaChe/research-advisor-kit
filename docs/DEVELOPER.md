@@ -17,7 +17,8 @@ research-advisor-kit/
 ├── verify/
 │  ├── run_controls.py    雙側驗收 K1–K9
 │  ├── controls_run.txt   本機驗收紀錄
-│  ├── fresh_clone_run.txt 乾淨 clone 驗收紀錄
+│  ├── fresh_clone_run.txt 全新 clone、空家目錄的驗收紀錄（用建置機的套件；v1.2.0 沒有最小 venv 的一次）
+│  ├── k3_owner_tool_run.txt K3 在 owner_tool 佔位字樣在／不在兩種狀態下的結果
 │  ├── host.toml          乾淨環境用的機器根目錄設定（全部 none）
 │  └── unshipped_paths.txt 刻意不出貨的原環境路徑與原因
 └── reference-impl/       對應 ~/.claude 的目錄結構
@@ -34,7 +35,7 @@ research-advisor-kit/
    └── skills/
       ├── scientific-research-guide/ 研究顧問
       │  ├── SKILL.md
-      │  ├── references/  tier-framework、method-selection、deliverables、user-supplied-citations
+      │  ├── references/  tier-framework、method-selection、engineering-measurement、deliverables、user-supplied-citations
       │  ├── domains/     _routing.md（空清單）、_template.md、domain-expansion-guide.md
       │  ├── tools/       profile-lint、routing_sim、eval-impact、profile_frontmatter
       │  └── evals/       5 個評測案例、路由基準、lint 用的兩組故意弄壞的範例
@@ -177,7 +178,7 @@ README 的「運作流程」圖（`docs/assets/flow.zh-TW.png`、英文版 `flow
 python -X utf8 verify/run_controls.py <新的空資料夾>
 ```
 
-每一行要以 `-> ok` 結尾，並印出「正確版 vs 弄壞版」兩個值；`UNDT` 兩行是需要本機教科書庫的工具，在乾淨環境只能回報無法判定，不計入。紀錄在 `verify/controls_run.txt`（本機）與 `verify/fresh_clone_run.txt`（乾淨 clone）。
+每一行要以 `-> ok` 結尾，並印出「正確版 vs 弄壞版」兩個值；`UNDT` 兩行是需要本機教科書庫的工具，在乾淨環境只能回報無法判定，不計入。紀錄在 `verify/controls_run.txt`（它就是 `fresh_clone_run.txt` 第一次、空家目錄下的輸出）與 `verify/fresh_clone_run.txt`（全新 clone，含各個選用套件封鎖的幾次）；兩者都是用建置機的套件跑的，v1.2.0 沒有最小 venv 的一次。
 
 ## 刻意的設計
 
@@ -201,7 +202,7 @@ python -X utf8 verify/run_controls.py <新的空資料夾>
 - `verify/apabib.py` 的連網測試預設略過（`LSE_LIVE_TESTS=1` 才跑、會對 Crossref 送兩個請求）；`ocr_bench.py` 與其標準答案檔不隨附，`textbook_ocr.py` 說明裡提到它。
 - 三個隨附的測試檔有宣告修改（BUILD-SPEC §9 E8–E10；E8–E10 之外另有 E11–E16 的去識別與「未出貨」說明）：原環境的版本在「測試前就設好 `LSE_RUN_HOME`」的機器上會互相干擾，修正尚未回到原環境。
 - `literature-host-policy.json` 中 IEEE Xplore 那列（以及 `references/search-sources.md` 第 155 行附近的同一段）的依據引文在原環境就被截斷（斷在 "through an entitled se"）；政策檔是使用者自己維護的檔案，公開版原樣保留，不代改。
-- 政策檔 patents.google.com 那列的 `owner_tool` 指向原環境的專利工具，出貨版只留佔位路徑 `<PATENTS_GRABBER>/pgb.py`（BUILD-SPEC §9 E19）：改成你自己的工具，或刪掉這個欄位；留著的話，那個主機被拒時的建議會指向一個不存在的工具。
+- 政策檔 patents.google.com 那列的 `owner_tool` 指向原環境的專利工具，出貨版只留佔位路徑 `<PATENTS_GRABBER>/pgb.py`（BUILD-SPEC §9 E19）：改成你自己的工具，或刪掉這個欄位；留著的話，那個主機被拒時的建議會指向一個不存在的工具，而且每個 session 第一次允許的 patents.google.com 取回（WebFetch 或帶取回動詞的 shell 呼叫）都會收到一則指向它的通知（`hooks/literature_host_guard.py` 約 532–536 行）。測試 O-L 只在那一列還帶著出貨的佔位字樣時執行（E19／E20b）；改成你自己的工具或刪欄位之後它印一行略過說明，K3 不會因此失敗（兩種狀態的 K3 都記在 `verify/k3_owner_tool_run.txt`）。`row_admission` 是原作者 2026-11-29 的長期裁示，不是你的：用它新增主機列之前先取得你自己的裁示。
 - 「本機統計樞紐」（顧問第 4–5 層路由提到的使用者筆記）與 `references/engineering-measurement.md` 原本列的五份私人工作文件都不隨附；沒有就跳過該步（E17、E21）。`loop/tests/test_runs.py` 有一例需要原環境的 `tools/copy-census`，永遠略過，所以 K2 的略過數是 3（沒裝 PyYAML 時 4）。
 - 拒絕訊息指向的誤判回報工具 `tools/hook-deny-lint/report_fp.py` 沒有隨附；要回報誤判，自己記一行到 hook 的 telemetry 即可。
 - `rules/literature-access.md` 說次數上限「刻意不放在 hook 裡」，但目前的 hook 已對 `max_per_run` ≤ 2 的主機做單一 session 計次，並對未登記的抓取腳本發提醒；規則文字落後於 hook（原環境既有）。
@@ -211,7 +212,7 @@ python -X utf8 verify/run_controls.py <新的空資料夾>
 
 ### A 必驗
 
-1. 在乾淨 clone 跑 `verify/run_controls.py`，19 行都是 `-> ok`，兩行 UNDT。
+1. 在乾淨 clone 跑 `verify/run_controls.py`，19 行都是 `-> ok`，兩行 UNDT（作者的紀錄是用建置機的套件跑的；沒有最小 venv 的一次，你的機器上少裝的套件可能讓某幾例的數字不同，見 EVIDENCE）。
 2. 照 AGENTS.md 裝進另一台機器的 `~/.claude`，在 `settings.json` 註冊兩個 hook 後，讓 agent 用 WebFetch 讀一個 IEEE Xplore 網址：要被擋下，並看到改走哪條路的說明。
 3. 對研究顧問說「我有三組實驗數據（對照組、低劑量、高劑量），每組 n=6，該用哪個統計檢定？」：回答要先定位到分析階段，再依資料型態與前提給出檢定與理由，而不是直接丟一個名字。
 4. 對文獻員說「幫我找 X 的文獻值做成參數表」（X 換成你熟的主題）：每一列都有出處位置與存取等級，結尾有缺口（查不到的部分）與可信度。

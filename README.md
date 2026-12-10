@@ -46,7 +46,7 @@
 **引用查核：改一個數字就被抓到**<br>
 <sub>同一筆證據帳本，原樣的原句判 OK；把 22 μm 改成 48 μm，判 FAIL（原句不在原文裡）</sub>
 
-<img src="docs/assets/panel-citecheck.png" alt="citecheck 兩次執行的完整輸出：同一條聲明與同一份原文，原文裡找得到時 support 為 OK；把數字 22 改成 48 um 後，原文裡找不到，support 為 FAIL，另有 numeric FAIL 與數條 WARN。" width="100%">
+<img src="docs/assets/panel-citecheck.png" alt="citecheck 兩次執行的完整輸出：同一條聲明與同一份原文，原文裡找得到時 support 為 OK；把數字 22 改成 48 um 後，原文裡找不到，support 為 FAIL；第一次 numeric 為 OK、合計 0 FAIL 4 WARN，第二次 numeric 為 WARN、合計 1 FAIL 5 WARN。" width="100%">
 
 </td>
 <td width="50%" valign="top">
@@ -91,7 +91,7 @@
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 docs/BUILD-SPEC.md §8 裡要對應到我環境的設定（資料夾、環境變數、兩個 hook 的註冊），等我確認；
 3. 確認後把兩個 skill、hook 和工具裝進我的 ~/.claude。
-不要改任何檢查的判定，也不要改 hooks/literature-host-policy.json；有不一致就回報給我。
+不要改任何檢查的判定，也不要改 hooks/literature-host-policy.json（唯一例外：patents.google.com 那列的 owner_tool 佔位字樣，先問我要改成我自己的工具還是刪掉，我說好才動）；有不一致就回報給我。
 ```
 
 ### 裝好之後怎麼叫它
@@ -160,7 +160,7 @@ flowchart LR
 
 - **v1.2.0 新增**：
   - 顧問多了「工程量測回合」的路徑：跑測速、跑分、調參、比較設定或選型實測之前，先讀 `references/engineering-measurement.md`（開跑前一頁預先登記、跑法紀律、對照預測的檢討、`prereg:` 行）；第 4–5 層的選模問題也多一列路由。原環境的「本機統計樞紐」筆記不隨附，沒有就跳過那一步。
-  - 文獻主機 hook：政策列可以帶 `owner_tool`（負責該主機取回的本機工具）；被拒時第一個建議就是它，允許的取回動作則每 session 每主機通知一次。隨附的 patents.google.com 列指向原環境的工具，所以只是佔位字樣：改成你自己的工具或刪掉這個欄位。政策檔 59 → 64 列（新增 DataCite 後設資料 API、Google 與 Cloudflare 官方文件主機、兩個禁止 agent 存取的 AWS 主機）。
+  - 文獻主機 hook：政策列可以帶 `owner_tool`（負責該主機取回的本機工具）；被拒時第一個建議就是它，允許的取回動作則每 session 每主機通知一次。隨附的 patents.google.com 列指向原環境的工具，所以只是佔位字樣：改成你自己的工具或刪掉這個欄位。政策檔 59 → 64 列（新增 DataCite 後設資料 API、Google 與 Cloudflare 官方文件主機、兩個禁止 agent 存取的 AWS 主機）。其中 `row_admission` 記的是原作者的長期裁示，不是你的：你的 agent 要用它新增主機列之前，需要你自己的裁示。
   - `fetchsrc.py` 每個 run 會寫一份「待你開啟清單.md」（給使用者看）：列出被拒絕的來源、原因與回交方式；`citecheck.py` 在 Crossref 回 404 後改問 DataCite（Zenodo 等）。
   - 聯絡信箱的環境變數改名為 `LSE_CONTACT_EMAIL`（仍是選用、只送給 arXiv、預設空白）；金鑰保護 hook 改以憑證檔名為錨，K4 仍是 57/57。
   - 驗收：19 項控制全數通過（K1k 112 例、沒裝 PyMuPDF 時 92 例；K2 78 例通過、3 例略過）。

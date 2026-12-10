@@ -21,11 +21,12 @@ Start at AGENTS.md. Pin a release tag, not main (current: https://github.com/Wiz
 ## Run
 
 - [verify/run_controls.py](verify/run_controls.py): `python -X utf8 verify/run_controls.py <new-empty-dir>`; two-sided controls, every line must end in `-> ok`
-- [verify/host.toml](verify/host.toml): the machine-roots file a fresh clone runs with (set HK_HOST_TOML)
+- [verify/host.toml](verify/host.toml): the machine-roots file a fresh clone runs with (set HK_HOST_TOML); the recorded fresh-clone runs used the build machine's packages (no minimal-venv run at v1.2.0)
+- Policy caveat: the patents.google.com row's `owner_tool` is a placeholder for an origin tool that is not shipped; ask your user to point it at their own tool or delete it (AGENTS.md "Adaptation rules"); `row_admission` is the origin owner's ruling, not the reader's
 
 ## Reference implementation
 
-- [reference-impl/skills/scientific-research-guide/references/](reference-impl/skills/scientific-research-guide/references/): tier framework, method selection, deliverable templates, user-supplied citation triage
+- [reference-impl/skills/scientific-research-guide/references/](reference-impl/skills/scientific-research-guide/references/): tier framework, method selection, engineering-measurement rounds (preregistration), deliverable templates, user-supplied citation triage
 - [reference-impl/skills/scientific-research-guide/domains/](reference-impl/skills/scientific-research-guide/domains/): empty routing manifest, profile template, domain-expansion guide
 - [reference-impl/skills/scientific-research-guide/tools/](reference-impl/skills/scientific-research-guide/tools/): profile-lint, routing_sim, eval-impact, profile_frontmatter
 - [reference-impl/skills/literature-search-extract/references/](reference-impl/skills/literature-search-extract/references/): search sources, connectors, credibility rubric, extraction playbook, verification gate, feedback loop, output templates, PRISMA, portability

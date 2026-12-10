@@ -1,9 +1,9 @@
 # 證據（EVIDENCE）
 
 這份說明這次發版實際量了什麼、每條方法規則從哪來、哪些由程式強制、哪些不宣稱。
-行號以 v1.1.0 的 `reference-impl/` 為準，每次發版重新核對（發版步驟 2）。
+行號以 v1.2.0 的 `reference-impl/` 為準，每次發版重新核對（發版步驟 2）。
 
-## 實測（v1.1.0）
+## 實測（v1.2.0）
 
 環境：Windows 11、Python 3.12.7、pytest 9.1.1、PyMuPDF 1.26.7、`idutils` 1.7.0 與 `jsonschema` 4.26.0（K1e、K1h、K2 會用到；`verify/requirements.txt`）。
 以上皆為 `verify/controls_run.txt` 環境行印出的版本；授權見 `THIRD_PARTY_NOTICES.md`。
@@ -105,6 +105,10 @@ K5 與 K1k 都用 `--offline`：識別碼解析（Crossref / Semantic Scholar）
 | 連線金鑰不進對話：agent 不得讀 `connectors/.env` | 程式強制（hook deny，所有權限模式） | `hooks/secret_file_guard.py:715`（Read）、`:740`（Grep）、`:757`、`:768`、`:777`（Bash / PowerShell）；K4 |
 | 金鑰檔 hook 不擋遠端網址路徑（`curl https://host/.env` 是網頁、不是本機檔）與 JS 的 `el.dataset.key`；`file://`、`C://x/.env`、`~/.dataset.key` 仍擋（v1.1.0 收窄，源自誤擋紀錄 FP-11、FP-12） | 程式強制（hook 的 regex 排除；K4 的 7 個 must-deny 加 4 個 must-pass 案例固定兩側） | `hooks/secret_file_guard.py:299`（網址協定排除，`REMOTE_URL`）、`:264`（`dataset.key` 排除） |
 | 文獻主機 hook 的通知每 session 每主機最多一次；被拒的呼叫不留「未列名主機」紀錄、不計次（v1.1.0） | 程式強制（只影響通知與計次，不影響 allow / deny 判定；`notice_budget.py` 失效時通知照發）；K3 的 N-13 至 N-15 兩側驗證 | `hooks/literature_host_guard.py:156`、`:511`、`:540`；`hooks/notice_budget.py` |
+| 工程量測回合（測速、跑分、調參、比較設定）要先讀 `engineering-measurement.md`、第一次正式計數前先有預先登記頁（v1.2.0） | 流程規則（只有路由表一列與參考清單的指向；沒有腳本檢查預先登記頁是否存在，也沒有檢查 `prereg:` 行；原文自己寫「nothing enforces it yet」） | advisor `SKILL.md:108`（路由列）、`:284`（參考清單）；`references/engineering-measurement.md` §1、§4 |
+| 政策列的 `owner_tool`：被拒時第一個建議是該工具；允許的取回動作每 session 每列通知一次（v1.2.0） | 程式強制（只影響通知文字，不影響 allow / deny 判定）；K3 的 O-1 至 O-10 與 O-M（拿掉欄位通知就消失）兩側驗證；O-L 只在佔位字樣還在時跑，兩種狀態都記在 `verify/k3_owner_tool_run.txt` | `hooks/literature_host_guard.py:321`（`owner_tool`）、`:327`（`owner_notice`）、`:532`–`:536`（允許時的通知） |
+| 被拒的來源寫進每個 run 的 `待你開啟清單.md`（給使用者；傳輸錯誤不列）（v1.2.0） | 程式強制（拒絕路徑自己寫；寫入失敗不改 exit code）；`fetchsrc.py --selftest` 有一例「must-LIST」 | `verify/fetchsrc.py:332`（`handlist_add`）、`:430`、`:690` |
+| Crossref 乾淨 404 之後改問 DataCite；arXiv DOI 留在 arXiv 分支（v1.2.0） | 程式強制（`citecheck.py` 的識別碼解析；離線 selftest 用 stub 驗證，真實 DataCite 回應沒有在本 repo 驗證，要連網） | `verify/citecheck.py:313`（`_datacite`）、`:396`（呼叫處） |
 | 登記後集中書目過期只通知、不自動匯出（匯出要連網、慢、寫在 run 資料夾外）（v1.1.0） | 程式強制為「只通知」：`register` 結束印出通知、stdout 仍是單行 JSON、失敗不改 exit code；自動匯出要加 `--export-bib`；通知文字不由控制項逐字驗證，由 `loop/tests/test_bib_stale.py`（K2）驗 | `loop/runs.py:600`；`loop/inbox.py:749` |
 | 登記後的研究關聯圖譜更新不得讓登記失敗；沒有該工具時靜默略過（v1.1.0） | 程式強制：工具不存在就 return；本 repo **不出貨**該工具，所以出貨版這條路徑只有「不存在」這一側被執行（K2 內的 register 測試走過），圖譜存在的那一側未在本 repo 驗證 | `loop/runs.py:573`、`:579` |
 | Gate A Step 0：domain 路由由 `_routing.md` manifest 決定 | 流程規則；manifest 本身的結構由 profile-lint 檢查（下列各列） | advisor `SKILL.md`「Gate A」 |

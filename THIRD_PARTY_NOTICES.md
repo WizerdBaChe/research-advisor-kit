@@ -1,6 +1,6 @@
 # Third-party notices
 
-Checked on 2026-11-18 (v1.1.0; first written 2026-11-07). Everything else in this repository is the author's own work (see `LICENSE`,
+Checked on 2026-12-10 (v1.2.0; v1.1.0 on 2026-11-18; first written 2026-11-07). Everything else in this repository is the author's own work (see `LICENSE`,
 `LICENSE-DOCS`). Facts below were checked against the shipped files of `reference-impl/` and against the
 installed package metadata on the machine that produced `verify/controls_run.txt`.
 
@@ -22,11 +22,25 @@ IEEE; check the current terms before relying on the quotation (the policy's `rev
 changes its Terms of Use"). `reference-impl/rules/literature-access.md` paraphrases the same term and
 quotes only the three verbs.
 
+## One short quotation from a second publisher's terms (added v1.2.0)
+
+The `builder.aws.com` and `aws.amazon.com` rows of the same policy file quote one phrase of the AWS Site
+Terms (LICENSE AND SITE ACCESS): the personal-use licence excludes "any use of data mining, robots, or similar
+data gathering and extraction tools" (the second row carries the shorter form "data mining, robots, or similar
+data gathering and extraction tools"). It is quoted as the licence basis for banning agent access to those hosts;
+the file records that the terms were read on 2026-11-30. The wording belongs to Amazon Web Services; check the
+current terms before relying on it.
+
 ## Licences named as facts about hosts
 
 The same policy file names the content licence of some open hosts (for example CC BY-SA 4.0 for an online
 encyclopedia, CC BY-NC-SA 3.0 and CC BY-NC-ND 4.0 for two web-edition handbooks, CC0 for an open scholarly
-index) as the `licence_basis` of a row. These are facts recorded so the agent knows what it may retain; no
+index) as the `licence_basis` of a row. Rows added in v1.2.0 follow the same pattern: `api.datacite.org` (DataCite
+states its public DOI metadata is available under a CC0 waiver; applying that waiver to API responses is the
+policy row's own stated judgment), `developers.google.com` (page footer: content CC BY 4.0, code samples
+Apache 2.0, "a page that notes otherwise is excerpt only") and `developers.cloudflare.com` (its documentation
+source repository is licensed CC-BY-4.0; the served pages carry no licence footer, and the terms-of-use page was
+not read, hence excerpt-only). These are facts recorded so the agent knows what it may retain; no
 content from those hosts is included in this repository.
 
 ## Test fixtures

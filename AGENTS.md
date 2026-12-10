@@ -77,7 +77,7 @@ python -X utf8 verify/run_controls.py <a-new-empty-dir>
   `jsonschema`). PyMuPDF is optional: without it K1k runs 92 cases instead of 112 and its last line says the
   page-pointer (PDF) cases were skipped — report that to your user as "PDF path not checked here", not as a pass.
 - The controls never read an installed `~/.claude`: they point `CLAUDE_CONFIG_DIR` at an empty scratch folder and
-  `LSE_HOST_POLICY` at the repo's policy file, so a machine with an older install gets the fresh-machine result.
+  `LSE_HOST_POLICY` at the repo's policy file, so a machine with an older install gets the fresh-machine result (recorded with the build machine's packages; no minimal-venv run at v1.2.0).
 - Compare with `verify/controls_run.txt`: every control line must end in `-> ok` and the asserted values
   must match. The two `UNDT` lines are expected on a machine without a textbook library. Report both to
   your user. A mismatch on another OS is a finding to read, not a reason to edit the scripts.
@@ -107,7 +107,14 @@ Set `LSE_RUN_HOME` (and optionally `LSE_INBOX`, `LSE_BIB_HOME`) to a folder for 
 
 - Keep the gates two-sided: when you change a gate, keep or add its known-bad input and show it still fails.
 - `hooks/literature-host-policy.json` is the user's file: propose a row change, never make one on your own,
-  and never answer a 403 / CAPTCHA by changing User-Agent, browser or profile.
+  and never answer a 403 / CAPTCHA by changing User-Agent, browser or profile. The one shipped exception to
+  "never edit a row" is the patents.google.com row's `owner_tool` placeholder (`<PATENTS_GRABBER>/pgb.py`,
+  BUILD-SPEC §9 E19): it names a tool of the origin install that this repo does not ship, so propose to your user
+  to point it at their own tool or to delete the field, and edit it only after they say yes. The guard's
+  test O-L runs only while the placeholder is present, so K3 stays green after that change.
+- The `row_admission` block in the policy file records the origin owner's standing ruling (2026-11-29) that lets
+  the main loop add an official vendor-documentation row. It is not your user's ruling: do not use it to add a
+  row until your user has given their own.
 - `LSE_CONTACT_EMAIL` stays empty unless your user gives an address for arXiv; consent is per service.
 - A new domain profile follows `domains/domain-expansion-guide.md`; `profile-lint.py` 0 FAIL and an
   `eval-impact.py --update-baseline` belong to the same change as the manifest row.
@@ -118,6 +125,10 @@ Set `LSE_RUN_HOME` (and optionally `LSE_INBOX`, `LSE_BIB_HOME`) to a folder for 
 
 - The institution-scoped rows of the policy file (`institutional_only`, `institutional_vpn`): they describe
   one subscription; with a different institution every such row is void until re-checked.
+- The patents.google.com row's `owner_tool` (a placeholder for an origin tool not shipped here): the hook would
+  name a nonexistent tool on a deny and once per session on an allowed call. Ask your user whether to point it
+  at their own tool or delete the field; do not leave it unasked.
+- The `row_admission` standing ruling (see Adaptation rules): the origin owner's, not your user's.
 - The origin's provenance lines (dates, lesson ids, `<NOTES_VAULT>`, `<TEXTBOOKS>`): they explain where a
   rule came from; they are not dependencies.
 - The notes-vault front-matter cards (`profile_frontmatter.py`): useful only if your user keeps an
