@@ -87,7 +87,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.1.0 的 AGENTS.md（固定用 v1.1.0 這個版本，不要用 main），照它的步驟：
+請讀 https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.2.0 的 AGENTS.md（固定用 v1.2.0 這個版本，不要用 main），照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 docs/BUILD-SPEC.md §8 裡要對應到我環境的設定（資料夾、環境變數、兩個 hook 的註冊），等我確認；
 3. 確認後把兩個 skill、hook 和工具裝進我的 ~/.claude。
@@ -156,8 +156,14 @@ flowchart LR
 
 </details>
 
-## 這版有什麼（v1.1.0）
+## 這版有什麼（v1.2.0）
 
+- **v1.2.0 新增**：
+  - 顧問多了「工程量測回合」的路徑：跑測速、跑分、調參、比較設定或選型實測之前，先讀 `references/engineering-measurement.md`（開跑前一頁預先登記、跑法紀律、對照預測的檢討、`prereg:` 行）；第 4–5 層的選模問題也多一列路由。原環境的「本機統計樞紐」筆記不隨附，沒有就跳過那一步。
+  - 文獻主機 hook：政策列可以帶 `owner_tool`（負責該主機取回的本機工具）；被拒時第一個建議就是它，允許的取回動作則每 session 每主機通知一次。隨附的 patents.google.com 列指向原環境的工具，所以只是佔位字樣：改成你自己的工具或刪掉這個欄位。政策檔 59 → 64 列（新增 DataCite 後設資料 API、Google 與 Cloudflare 官方文件主機、兩個禁止 agent 存取的 AWS 主機）。
+  - `fetchsrc.py` 每個 run 會寫一份「待你開啟清單.md」（給使用者看）：列出被拒絕的來源、原因與回交方式；`citecheck.py` 在 Crossref 回 404 後改問 DataCite（Zenodo 等）。
+  - 聯絡信箱的環境變數改名為 `LSE_CONTACT_EMAIL`（仍是選用、只送給 arXiv、預設空白）；金鑰保護 hook 改以憑證檔名為錨，K4 仍是 57/57。
+  - 驗收：19 項控制全數通過（K1k 112 例、沒裝 PyMuPDF 時 92 例；K2 78 例通過、3 例略過）。
 - **v1.1.0 新增**：
   - 文獻員多四種「整批文獻」輸出格式（共 12 種）：前提普查、方法分布、概念譜系、研究者系譜（判斷一批結果是同一派系還是各自獨立）；格式要先收齊至少 5 篇來源，只描述這一批、不替整個領域下結論。
   - `verify/apabib.py`：由 DOI 或 arXiv 編號向註冊機構取回紀錄、產生 APA 7 參考文獻，不手打；取不到的編號只印「需人工確認」、不給條目，可與某個 run 的帳本比對作者順序與年份。

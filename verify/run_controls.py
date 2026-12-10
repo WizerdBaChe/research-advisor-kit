@@ -39,7 +39,8 @@ ENV = dict(os.environ, HK_HOST_TOML=str(REPO / "verify" / "host.toml"), PYTHONIO
            LSE_HOST_POLICY=str(RI / "hooks" / "literature-host-policy.json"),
            CLAUDE_TELEMETRY_DIR=str(work / "telemetry"),
            LSE_RUN_HOME=str(work / "runs"), LSE_INBOX=str(work / "inbox"), LSE_BIB_HOME=str(work / "bib"))
-ENV.pop("LSE_ARXIV_CONTACT", None)
+ENV.pop("LSE_CONTACT_EMAIL", None)
+ENV.pop("LSE_ARXIV_CONTACT", None)   # the name used up to v1.1.0
 ENV.pop("LSE_LIVE_TESTS", None)   # the two live-registry tests in test_apabib.py stay skipped: no control touches the network
 results: list[tuple[str, bool]] = []
 undetermined: list[str] = []
@@ -110,13 +111,14 @@ def main() -> int:
     PASSED_RE = r"\d+ (passed|failed)"  # outside the f-string: a backslash there is a SyntaxError before 3.12
     rc, out = run(["-m", "pytest", "-q", "-p", "no:cacheprovider", str(LSE / "loop" / "tests")], cwd=RI)
     tally = last(out, PASSED_RE).strip("= ")
-    # Expected skips: the 2 live-registry tests of test_apabib.py, plus 1 test that needs PyYAML when it is absent
+    # Expected skips: the 2 live-registry tests of test_apabib.py, 1 test of test_runs.py that needs the origin's
+    # tools/copy-census (not shipped; added v1.2.0), plus 1 test that needs PyYAML when it is absent
     # (docs/EVIDENCE.md K2 row). Any failure, or any other skip count, is a mismatch.
     try:
         import yaml  # noqa: F401
-        want_skip = 2
-    except ImportError:
         want_skip = 3
+    except ImportError:
+        want_skip = 4
     m_skip = re.search(r"(\d+) skipped", tally)
     got_skip = int(m_skip[1]) if m_skip else 0
     report("K2", rc == 0 and "failed" not in tally and got_skip == want_skip,

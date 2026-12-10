@@ -8,8 +8,8 @@
 環境：Windows 11、Python 3.12.7、pytest 9.1.1、PyMuPDF 1.26.7、`idutils` 1.7.0 與 `jsonschema` 4.26.0（K1e、K1h、K2 會用到；`verify/requirements.txt`）。
 以上皆為 `verify/controls_run.txt` 環境行印出的版本；授權見 `THIRD_PARTY_NOTICES.md`。
 
-**PyMuPDF 是選用**：裝了，K1k 會多跑 20 個頁指標案例（一份 3 頁合成 PDF 加一本假的 OCR 書，驗頁指標與雜湊），共 107 例；
-沒裝，K1k 跑 87 例，結尾會寫「page-pointer cases skipped: no PyMuPDF」——略過不算通過。v1.0.1 以前沒裝 PyMuPDF 時 K1k 直接報錯（外部回饋在 macOS 上量到，2026-11-07）。
+**PyMuPDF 是選用**：裝了，K1k 會多跑 20 個頁指標案例（一份 3 頁合成 PDF 加一本假的 OCR 書，驗頁指標與雜湊），共 112 例；
+沒裝，K1k 跑 92 例，結尾會寫「page-pointer cases skipped: no PyMuPDF」——略過不算通過。v1.0.1 以前沒裝 PyMuPDF 時 K1k 直接報錯（外部回饋在 macOS 上量到，2026-11-07）。
 
 **控制項不讀已安裝的 `~/.claude`**：`run_controls.py` 把 `CLAUDE_CONFIG_DIR` 指到暫存區裡的空資料夾、`LSE_HOST_POLICY` 指到 repo 內的政策檔。
 v1.0.1 以前 K1a、K6 會去讀機器上已安裝的政策檔，所以在「沒裝過的新機器」上是 17/19（同一則回饋量到；本機用空的假家目錄重現）。
@@ -36,9 +36,9 @@ python 用「不含系統 site-packages 的 venv」跑的結果；venv 先只裝
 | K1h | `runs.py --selftest`：calibrated | 內含 |
 | K1i | `fetchsrc.py --selftest`：0 broken，calibrated | 內含（被拒主機、挑戰頁、每主機上限，皆為 stub 傳輸） |
 | K1j | `staleclaim.py --selftest`：8 cases（5 must-pass / 3 must-fail），0 broken | 內含 |
-| K1k | `citecheck.py --selftest --offline`：107 cases（53 must-pass / 54 must-fail），0 broken | 內含（v1.0.2 新增 6 例：全空白 span、壞掉的帳本列、空帳本、缺 run.json、`--json` 輸出是純 JSON、帶 BOM 的帳本；各在舊版會失敗） |
-| K2 | `loop/tests` pytest：77 passed, 2 skipped（沒裝 PyYAML：76 passed, 3 skipped；K2 斷言恰好這個略過數且無失敗） | 內含（v1.0.2 新增：citecheck.json 有 FAIL 時 register 必須拒絕；帶 BOM 的帳本不算壞列。v1.1.0 新增 25 例（含 `ingest` 通知在沒有書目資料夾時不崩潰的一例），來自 `test_apabib.py`、`test_bib_stale.py`、`test_ris_fill.py`；其中 2 例會對 Crossref 連網，預設略過（`LSE_LIVE_TESTS=1` 才跑），所以計 2 skipped；三個檔案有宣告修改，見 BUILD-SPEC §9 E8–E10） |
-| K3 | `test_literature_host_guard.py`：ALL TESTS PASSED | 內含（D-* 拒絕案例；v1.1.0 新增 N-13 至 N-15：被拒呼叫不留紀錄、花掉的通知額度壓住通知但兩次呼叫仍計次、兩個超額主機各一則通知，需要隨附的 `hooks/notice_budget.py`） |
+| K1k | `citecheck.py --selftest --offline`：112 cases（56 must-pass / 56 must-fail），0 broken | 內含（v1.0.2 新增 6 例：全空白 span、壞掉的帳本列、空帳本、缺 run.json、`--json` 輸出是純 JSON、帶 BOM 的帳本；各在舊版會失敗。v1.2.0 比 v1.1.0 多 5 例，來自 DataCite 後援與識別碼訊息的修正） |
+| K2 | `loop/tests` pytest：78 passed, 3 skipped（沒裝 PyYAML：77 passed, 4 skipped；K2 斷言恰好這個略過數且無失敗；第 3 個略過是需要原環境 `tools/copy-census`、本 repo 不出貨的一例，永遠略過） | 內含（v1.0.2 新增：citecheck.json 有 FAIL 時 register 必須拒絕；帶 BOM 的帳本不算壞列。v1.1.0 新增 25 例（含 `ingest` 通知在沒有書目資料夾時不崩潰的一例），來自 `test_apabib.py`、`test_bib_stale.py`、`test_ris_fill.py`；其中 2 例會對 Crossref 連網，預設略過（`LSE_LIVE_TESTS=1` 才跑），所以計 2 skipped；三個檔案有宣告修改，見 BUILD-SPEC §9 E8–E10） |
+| K3 | `test_literature_host_guard.py`：ALL TESTS PASSED | 內含（D-* 拒絕案例；v1.1.0 新增 N-13 至 N-15：被拒呼叫不留紀錄、花掉的通知額度壓住通知但兩次呼叫仍計次、兩個超額主機各一則通知，需要隨附的 `hooks/notice_budget.py`。v1.2.0 新增 O-1 至 O-10、O-L、O-M：有「負責工具」的主機，通知只在取回動作時出現、依該主機列計次；O-M 把 `owner_tool` 欄位拿掉後通知必須消失，證明 O-3 讀的是這個欄位） |
 | K4 | `test_secret_file_guard.py`：must-deny 57、must-pass 57，failures 0（另有 3 個 undetermined、3 個 unclassifiable shape 走 fail-open，皆不計入） | 內含（v1.1.0 比 v1.0.2 多 7 個 must-deny、4 個 must-pass：遠端網址路徑與 `dataset.key` 的收窄，以及收窄不能放過的 `file://`、`C://`、`~/.dataset.key`） |
 | K5 | citecheck 支撐檢查：原 span **OK** | span 的 22 um 與主張的「= 22 μm」都改成 48：**FAIL** |
 | K6 | hook 收到 arXiv 的 WebFetch：**allow (silent)** | 收到 IEEE Xplore 文件頁的 WebFetch：**deny** |
@@ -79,34 +79,34 @@ K5 與 K1k 都用 `--offline`：識別碼解析（Crossref / Semantic Scholar）
 
 | 方法規則（出處） | 強制方式 | 位置 |
 |---|---|---|
-| 零捏造：識別碼必須能解析（literature SKILL.md「Operating stance」、failure mode #1） | 程式強制（FAIL）；`--offline` 時只 WARN | `skills/literature-search-extract/verify/citecheck.py:532`、`:553`、`:557`、`:561`、`:565` |
-| 支撐 span 必須逐字出現在取回的文字（P4.5） | 程式強制（FAIL） | `citecheck.py:617`（沒有 span）、`:642`（頁指標）、`:673`（文字檔） |
-| 主張裡的數字必須在 span 裡 | 程式強制：不在 span 也不在全文 = FAIL；只在全文別處 = WARN | `citecheck.py:696`（FAIL）、`:700`（WARN） |
-| 空白或只有空白字元的 span 不算「在原文裡」 | 程式強制（FAIL；v1.0.2 前全空白 span 會被判 OK） | `citecheck.py:178` |
-| 帳本完整：讀不懂的列、空帳本都不算通過 | 程式強制（exit 1；v1.0.2 前略過並 exit 0） | `citecheck.py:1556`、`:1559` |
-| 沒有 `run.json` 的 run 當新 run 判，不享舊 run 的 WARN | 程式強制（v1.0.2 前缺 run.json 就當舊 run，provenance 只 WARN） | `citecheck.py:1514` |
-| 引用查核有 FAIL 的 run 不得登記為已交付 | 程式強制（`runs.py register` 拒絕；v1.0.2 前只有事後的 `check` V8 報） | `loop/runs.py:514` |
+| 零捏造：識別碼必須能解析（literature SKILL.md「Operating stance」、failure mode #1） | 程式強制（FAIL）；`--offline` 時只 WARN | `skills/literature-search-extract/verify/citecheck.py:556`、`:587`、`:591`、`:595`、`:600` |
+| 支撐 span 必須逐字出現在取回的文字（P4.5） | 程式強制（FAIL） | `citecheck.py:655`（沒有 span）、`:680`（頁指標）、`:711`（文字檔） |
+| 主張裡的數字必須在 span 裡 | 程式強制：不在 span 也不在全文 = FAIL；只在全文別處 = WARN | `citecheck.py:734`（FAIL）、`:738`（WARN） |
+| 空白或只有空白字元的 span 不算「在原文裡」 | 程式強制（FAIL；v1.0.2 前全空白 span 會被判 OK） | `citecheck.py:170` |
+| 帳本完整：讀不懂的列、空帳本都不算通過 | 程式強制（exit 1；v1.0.2 前略過並 exit 0） | `citecheck.py:1622`、`:1625` |
+| 沒有 `run.json` 的 run 當新 run 判，不享舊 run 的 WARN | 程式強制（v1.0.2 前缺 run.json 就當舊 run，provenance 只 WARN） | `citecheck.py:1580` |
+| 引用查核有 FAIL 的 run 不得登記為已交付 | 程式強制（`runs.py register` 拒絕；v1.0.2 前只有事後的 `check` V8 報） | `loop/runs.py:544` |
 | 「span 真的支撐主張」 | 不宣稱（腳本只證明在場，不證明蘊含；見下方） | — |
-| 存取標籤誠實（`[full]/[partial]/[abstract]/[secondary]`，P3） | 部分程式強制：標籤須在列舉內、OCR 稀疏頁不得標 `[full]`、`[full]` 但文字過短 WARN、`hand_to_user` 不得搭配含文字的標籤 | `citecheck.py:526`、`:649`、`:678`、`:812` |
+| 存取標籤誠實（`[full]/[partial]/[abstract]/[secondary]`，P3） | 部分程式強制：標籤須在列舉內、OCR 稀疏頁不得標 `[full]`、`[full]` 但文字過短 WARN、`hand_to_user` 不得搭配含文字的標籤 | `citecheck.py:550`、`:687`、`:716`、`:850` |
 | 「`[abstract]` 只能抽取摘要有的內容」 | 流程規則 | literature `SKILL.md`「P3」 |
-| 文字來源 provenance：文字不是 `fetchsrc.py` 產生，或取回後被改過 | 程式強制（FAIL；run 建於 2026-09-12 之前只 WARN） | `citecheck.py:759`、`:796`（sha256 與 manifest 不符） |
-| 主機存取政策：`agent_banned` / `institutional_only` 不給任何表面 | 程式強制（hook deny、fetchsrc 拒絕、citecheck FAIL） | `hooks/literature_host_guard.py:230`（judge）、`:239`、`:488`；`connectors/access_policy.py:146`；`verify/fetchsrc.py:318`；`citecheck.py:823` |
-| 轉址：每一跳在送出前先判協定與禁用主機（例：doi.org 轉到被禁的出版商，那一跳不會送出；`file:`、`data:` 跳不會開） | 程式強制（`fetchsrc.py` 自己跟轉址，最多 5 跳；v1.0.2 前由 urllib 自動跟，請求送出後才判主機、只丟棄內容）。只判「禁用」：每 run 上限與未列名主機數量只算在最後落地的主機，中途主機不計數 | `verify/fetchsrc.py:186`、`:194`（協定，第一個網址與每一跳都判）、`:209`（禁用主機） |
-| 瀏覽器表面不在 `agent_surfaces` 內就拒絕；未量測的訂閱出版商不給瀏覽器 | 程式強制（hook deny） | `literature_host_guard.py:234`（未量測出版商）、`:242`（表面不在清單） |
-| 挑戰頁交給使用者，不換 User-Agent / 瀏覽器 / profile 重試 | 部分程式強制：`fetchsrc.py` 遇挑戰標記只打一次、記入 manifest、印 `HAND-TO-USER:`、exit 3；agent 自己用別的工具重試，只有在該主機本來就被政策拒絕時才會被 hook 擋 | `verify/fetchsrc.py:75`、`:163`、`:300`、`:344` |
-| 每主機 / 每 run 上限（`max_per_run`、三個未列名主機上限） | 程式強制（`fetchsrc.py` 與 `access_policy.py` 拒絕；腳本呼叫共用同一計數） | `access_policy.py:155`、`:159`；`fetchsrc.py:318`、`:330` |
-| 每 session 上限（小上限的 landing 主機） | 程式強制（hook deny）；未列名主機的檢索腳本超過上限只發通知 | `literature_host_guard.py:247`、`:479`；通知 `:308` |
-| 授權版全文不留存、只留摘錄（copyright boundary） | 部分程式強制：非 OA 主機依政策 `retention` 存 scratch 並只導出 span 周圍視窗；未導出前 citecheck 拒絕 | `fetchsrc.py:359`、`:446`、`:506`；`citecheck.py:663` |
+| 文字來源 provenance：文字不是 `fetchsrc.py` 產生，或取回後被改過 | 程式強制（FAIL；run 建於 2026-09-12 之前只 WARN） | `citecheck.py:797`、`:834`（sha256 與 manifest 不符） |
+| 主機存取政策：`agent_banned` / `institutional_only` 不給任何表面 | 程式強制（hook deny、fetchsrc 拒絕、citecheck FAIL） | `hooks/literature_host_guard.py:243`（judge）、`:252`、`:528`；`connectors/access_policy.py:166`；`verify/fetchsrc.py:448`；`citecheck.py:861` |
+| 轉址：每一跳在送出前先判協定與禁用主機（例：doi.org 轉到被禁的出版商，那一跳不會送出；`file:`、`data:` 跳不會開） | 程式強制（`fetchsrc.py` 自己跟轉址，最多 5 跳；v1.0.2 前由 urllib 自動跟，請求送出後才判主機、只丟棄內容）。只判「禁用」：每 run 上限與未列名主機數量只算在最後落地的主機，中途主機不計數 | `verify/fetchsrc.py:185`、`:193`（協定，第一個網址與每一跳都判）、`:208`（禁用主機） |
+| 瀏覽器表面不在 `agent_surfaces` 內就拒絕；未量測的訂閱出版商不給瀏覽器 | 程式強制（hook deny） | `literature_host_guard.py:247`（未量測出版商）、`:255`（表面不在清單） |
+| 挑戰頁交給使用者，不換 User-Agent / 瀏覽器 / profile 重試 | 部分程式強制：`fetchsrc.py` 遇挑戰標記只打一次、記入 manifest、印 `HAND-TO-USER:`、exit 3；agent 自己用別的工具重試，只有在該主機本來就被政策拒絕時才會被 hook 擋 | `verify/fetchsrc.py:74`、`:162`、`:428`、`:475` |
+| 每主機 / 每 run 上限（`max_per_run`、三個未列名主機上限） | 程式強制（`fetchsrc.py` 與 `access_policy.py` 拒絕；腳本呼叫共用同一計數） | `access_policy.py:175`、`:179`；`fetchsrc.py:448`、`:461` |
+| 每 session 上限（小上限的 landing 主機） | 程式強制（hook deny）；未列名主機的檢索腳本超過上限只發通知 | `literature_host_guard.py:260`、`:519`；通知 `:342` |
+| 授權版全文不留存、只留摘錄（copyright boundary） | 部分程式強制：非 OA 主機依政策 `retention` 存 scratch 並只導出 span 周圍視窗；未導出前 citecheck 拒絕 | `fetchsrc.py:491`、`:578`、`:655`；`citecheck.py:701` |
 | 「引文短、改寫為主、不重製整節」 | 流程規則 | literature `SKILL.md`「Copyright boundary」、`rules/literature-access.md` |
-| 撤稿檢查（P3、credibility-rubric §3） | 程式強制：被引作品有撤稿通知且未標「以撤稿引用」= FAIL，關注聲明 = WARN；需要網路 | `citecheck.py:575`–`:591` |
+| 撤稿檢查（P3、credibility-rubric §3） | 程式強制：被引作品有撤稿通知且未標「以撤稿引用」= FAIL，關注聲明 = WARN；需要網路 | `citecheck.py:610`–`:629` |
 | 召回檢查：「查無」之前要有 withheld 已知項目的對照（P2） | 流程規則（沒有腳本判斷「查無」是否經過召回檢查） | literature `SKILL.md`「Recall check」；`references/search-sources.md:539` |
 | 來源衝突不平均、不默默擇一（P4） | 流程規則 | literature `SKILL.md`「Note disagreements verbatim」 |
 | 數值需帶單位、不確定度、條件（P4） | 流程規則（只有「數字須在 span 裡」被腳本檢查） | literature `SKILL.md`「Preserve exactness」 |
-| 連線金鑰不進對話：agent 不得讀 `connectors/.env` | 程式強制（hook deny，所有權限模式） | `hooks/secret_file_guard.py:484`（Read）、`:495`（Grep）、`:512`、`:523`、`:532`（Bash / PowerShell）；K4 |
-| 金鑰檔 hook 不擋遠端網址路徑（`curl https://host/.env` 是網頁、不是本機檔）與 JS 的 `el.dataset.key`；`file://`、`C://x/.env`、`~/.dataset.key` 仍擋（v1.1.0 收窄，源自誤擋紀錄 FP-11、FP-12） | 程式強制（hook 的 regex 排除；K4 的 7 個 must-deny 加 4 個 must-pass 案例固定兩側） | `hooks/secret_file_guard.py:169`（網址協定排除）、`:180`（`dataset.key` 排除） |
-| 文獻主機 hook 的通知每 session 每主機最多一次；被拒的呼叫不留「未列名主機」紀錄、不計次（v1.1.0） | 程式強制（只影響通知與計次，不影響 allow / deny 判定；`notice_budget.py` 失效時通知照發）；K3 的 N-13 至 N-15 兩側驗證 | `hooks/literature_host_guard.py:143`、`:472`、`:493`；`hooks/notice_budget.py` |
-| 登記後集中書目過期只通知、不自動匯出（匯出要連網、慢、寫在 run 資料夾外）（v1.1.0） | 程式強制為「只通知」：`register` 結束印出通知、stdout 仍是單行 JSON、失敗不改 exit code；自動匯出要加 `--export-bib`；通知文字不由控制項逐字驗證，由 `loop/tests/test_bib_stale.py`（K2）驗 | `loop/runs.py:570`；`loop/inbox.py:748` |
-| 登記後的研究關聯圖譜更新不得讓登記失敗；沒有該工具時靜默略過（v1.1.0） | 程式強制：工具不存在就 return；本 repo **不出貨**該工具，所以出貨版這條路徑只有「不存在」這一側被執行（K2 內的 register 測試走過），圖譜存在的那一側未在本 repo 驗證 | `loop/runs.py:543`、`:549` |
+| 連線金鑰不進對話：agent 不得讀 `connectors/.env` | 程式強制（hook deny，所有權限模式） | `hooks/secret_file_guard.py:715`（Read）、`:740`（Grep）、`:757`、`:768`、`:777`（Bash / PowerShell）；K4 |
+| 金鑰檔 hook 不擋遠端網址路徑（`curl https://host/.env` 是網頁、不是本機檔）與 JS 的 `el.dataset.key`；`file://`、`C://x/.env`、`~/.dataset.key` 仍擋（v1.1.0 收窄，源自誤擋紀錄 FP-11、FP-12） | 程式強制（hook 的 regex 排除；K4 的 7 個 must-deny 加 4 個 must-pass 案例固定兩側） | `hooks/secret_file_guard.py:299`（網址協定排除，`REMOTE_URL`）、`:264`（`dataset.key` 排除） |
+| 文獻主機 hook 的通知每 session 每主機最多一次；被拒的呼叫不留「未列名主機」紀錄、不計次（v1.1.0） | 程式強制（只影響通知與計次，不影響 allow / deny 判定；`notice_budget.py` 失效時通知照發）；K3 的 N-13 至 N-15 兩側驗證 | `hooks/literature_host_guard.py:156`、`:511`、`:540`；`hooks/notice_budget.py` |
+| 登記後集中書目過期只通知、不自動匯出（匯出要連網、慢、寫在 run 資料夾外）（v1.1.0） | 程式強制為「只通知」：`register` 結束印出通知、stdout 仍是單行 JSON、失敗不改 exit code；自動匯出要加 `--export-bib`；通知文字不由控制項逐字驗證，由 `loop/tests/test_bib_stale.py`（K2）驗 | `loop/runs.py:600`；`loop/inbox.py:749` |
+| 登記後的研究關聯圖譜更新不得讓登記失敗；沒有該工具時靜默略過（v1.1.0） | 程式強制：工具不存在就 return；本 repo **不出貨**該工具，所以出貨版這條路徑只有「不存在」這一側被執行（K2 內的 register 測試走過），圖譜存在的那一側未在本 repo 驗證 | `loop/runs.py:573`、`:579` |
 | Gate A Step 0：domain 路由由 `_routing.md` manifest 決定 | 流程規則；manifest 本身的結構由 profile-lint 檢查（下列各列） | advisor `SKILL.md`「Gate A」 |
 | Step 0.5 scope check：純檢索不跑 tier 診斷 | 流程規則（以 eval case 11 負對照模擬評估，非腳本） | advisor `SKILL.md`「Step 0.5」；`evals/evals.json:148` |
 | manifest closure：manifest 的每列都要有檔案，每個檔案都要有列 | 程式強制（FAIL） | `skills/scientific-research-guide/tools/profile-lint.py:426`、`:475`；K9 |

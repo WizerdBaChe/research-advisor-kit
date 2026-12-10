@@ -124,7 +124,7 @@ intent, hence the tool-layer deny.
 
 Run `python -X utf8 verify/run_controls.py <new-scratch-dir>` from the repo root. It copies
 `reference-impl/` to the scratch folder, sets `HK_HOST_TOML=verify/host.toml`, `LSE_RUN_HOME`, `LSE_INBOX`,
-`LSE_BIB_HOME` and `CLAUDE_TELEMETRY_DIR` inside it, clears `LSE_ARXIV_CONTACT`, mutates the copy and
+`LSE_BIB_HOME` and `CLAUDE_TELEMETRY_DIR` inside it, clears `LSE_CONTACT_EMAIL`, mutates the copy and
 deletes it. No control touches the network. A control that reports `MISMATCH` makes the exit code 1.
 Machine tolerance: Python 3.12 or newer (tested on 3.12.7; 3.11 not tested), pytest, and the packages in section 8 (`idutils`,
 `jsonschema`) must be importable.
@@ -141,8 +141,8 @@ Machine tolerance: Python 3.12 or newer (tested on 3.12.7; 3.11 not tested), pyt
 | K1h | `loop/runs.py --selftest` | exit 0, output contains "calibrated" | (inside) |
 | K1i | `verify/fetchsrc.py --selftest` | exit 0, "0 broken - calibrated" | refused host, challenge, per-host cap (inside, stub transport) |
 | K1j | `verify/staleclaim.py --selftest` | exit 0, "8 cases (5 must-pass / 3 must-fail), 0 broken" | the 3 must-fail cases (inside) |
-| K1k | `verify/citecheck.py --selftest --offline` | exit 0, "107 cases (53 must-pass / 54 must-fail), 0 broken" (without PyMuPDF: 87 cases and "[page-pointer cases skipped: no PyMuPDF]") | the 54 must-fail cases (inside) |
-| K2 | `pytest loop/tests` | exit 0, "77 passed, 2 skipped", or "76 passed, 3 skipped" when PyYAML is not installed (K2 asserts exactly that skip count and no failure; the 2 skipped are the live-registry tests of `test_apabib.py`; `LSE_LIVE_TESTS=1` runs them, and then they send two requests to Crossref) | (assertions inside, incl. register refusing a FAIL citecheck.json) |
+| K1k | `verify/citecheck.py --selftest --offline` | exit 0, "112 cases (56 must-pass / 56 must-fail), 0 broken" (without PyMuPDF: 92 cases and "[page-pointer cases skipped: no PyMuPDF]") | the 56 must-fail cases (inside) |
+| K2 | `pytest loop/tests` | exit 0, "78 passed, 3 skipped", or "77 passed, 4 skipped" when PyYAML is not installed (K2 asserts exactly that skip count and no failure; two of the skipped are the live-registry tests of `test_apabib.py`, which `LSE_LIVE_TESTS=1` runs, and then they send two requests to Crossref; the third needs the origin's `tools/copy-census`, which is not shipped, and is always skipped) | (assertions inside, incl. register refusing a FAIL citecheck.json) |
 | K3 | `hooks/tests/test_literature_host_guard.py` | exit 0 and "ALL TESTS PASSED" | the D-* deny cases (inside) |
 | K4 | `tools/secret-guard-test/test_secret_file_guard.py` | exit 0 and "failures: 0"; must-deny 57, must-pass 57 | the 57 must-deny shapes; 3 undetermined and 3 unclassifiable-shape (fail-open) are reported, not counted |
 | K5 | citecheck support check on `good-run` | support verdict `OK` (span found verbatim) | the same row with "22 um" changed to "48 um" in span and "= 22 μm" to "= 48 μm" in claim: support verdict `FAIL` |
@@ -181,7 +181,7 @@ right one) is a human check; the controls prove the gates, not the judgement.
   | `LSE_RUN_HOME` | folder of evidence runs; overrides `${NOTES_VAULT}/literature/EvidenceRuns`; `runs.py` exits with a message when neither is set |
   | `LSE_INBOX` | the hand-to-user inbox (missing full texts and where found PDFs wait) |
   | `LSE_BIB_HOME` | the project bibliography folder (Zotero close-out) |
-  | `LSE_ARXIV_CONTACT` | OPT-IN. Your own address, sent in the polite User-Agent to arXiv hosts only (`arxiv.org`, `export.arxiv.org`). Empty or unset means no contact string is sent at all. The kit never ships anyone's address; consent is per service and per user |
+  | `LSE_CONTACT_EMAIL` | OPT-IN. Your own address, sent in the polite User-Agent to arXiv hosts only (`arxiv.org`, `export.arxiv.org`). Empty or unset means no contact string is sent at all. The kit never ships anyone's address; consent is per service and per user |
   | `LSE_HOST_POLICY` | alternative path of the host policy file |
   | `LSE_FETCH_SCRATCH` | scratch folder for non-open full texts before excerpting |
   | `HK_HOST_TOML` | location of `host.toml` (tests, or a config home without `adapt/`) |
@@ -239,14 +239,14 @@ right one) is a human check; the controls prove the gates, not the judgement.
 ## 9. Declared edits relative to the origin (everything else is byte-identical)
 
 Origin = the author's config home at the release date. `reference-impl/` keeps the origin's layout and is
-rebuilt by the maintainer's refresh script from an explicit file list (97 files, plus 3 derived and 1
+rebuilt by the maintainer's refresh script from an explicit file list (98 files, plus 3 derived and 1
 overlay). Each edit below must hit its stated count or the build stops before writing. Not shipped: see
 `verify/unshipped_paths.txt`.
 
 | id | where | what changed |
 |---|---|---|
-| E1a | `skills/literature-search-extract/verify/citecheck.py` | the owner's e-mail address in the arXiv polite User-Agent table is removed; the table is built from the `LSE_ARXIV_CONTACT` environment variable for the two arXiv hosts only, and is empty when the variable is unset. Consent stays per host and per user |
-| E1b | `skills/literature-search-extract/verify/fetchsrc.py` | the same change for the second copy of that table |
+| E1a | `skills/literature-search-extract/verify/citecheck.py` | RETIRED in v1.2.0 (was: the owner's e-mail address in the arXiv polite User-Agent table became an environment variable). The origin now holds no address in this file: the contact lives in `connectors/access_policy.py` (`contact_for`), read from `LSE_CONTACT_EMAIL`, for the two arXiv hosts only, empty when the variable is unset. The screen still fails the build on the owner's address |
+| E1b | `skills/literature-search-extract/verify/fetchsrc.py` | RETIRED in v1.2.0, same reason: the second copy of the table is gone at the origin and both scripts call `access_policy.contact_for` |
 | E2 | `hooks/literature-host-policy.json` (rule R1 below) | the institution's own library discovery-layer host row is removed (it names the institution); the JSON array stays valid |
 | E3a | `hooks/_lib/roots.py` | an example folder in a docstring generalised to "a share folder" |
 | E3b | `skills/scientific-research-guide/references/tier-framework.md` | the path of a private post-analysis note is replaced by a parenthetical saying the note is not shipped |
@@ -274,6 +274,12 @@ overlay). Each edit below must hit its stated count or the build stops before wr
 | E14 | `tools/secret-guard-test/test_secret_file_guard.py` | a private drive folder name in one must-deny input becomes `D://work/proj/.env`, and the author's own domain in one must-pass input becomes `example.org`; K4's 57 / 57 are unchanged (added v1.1.0) |
 | E15 | `skills/literature-search-extract/references/output-templates.md` | §12 "Query the research graph first" gains "not shipped in the public kit: with no graph, build every row by hand" (added v1.1.0) |
 | E16 | `skills/literature-search-extract/references/verification-gate.md` | the "unknown proper nouns" step gains a sentence saying the term-log tool is not shipped and the names are looked up by hand and reported as checked or "not queried" (added v1.1.0) |
+| E17 | `skills/scientific-research-guide/SKILL.md` | the reference-map line for the "local stats hub" no longer names a private vault note by path; it says the hub is a note in the owner's own vault, is not shipped, and the step is skipped when the reader has none (added v1.2.0) |
+| E18a | `hooks/literature-host-policy.json` | the dated user ruling in the `row_admission` block keeps its date and quoted words; the session id that followed is removed (added v1.2.0) |
+| E18b | `hooks/notice_budget.py`, `hooks/literature_host_guard.py`, `skills/literature-search-extract/verify/fetchsrc.py`, `hooks/literature-host-policy.json` | four short session-id fragments in dated ruling notes are removed; dates and the quoted rulings stay (added v1.2.0) |
+| E19 | `hooks/literature-host-policy.json` | the patents.google.com row's `owner_tool` text names a private tool path: the path becomes the token `<PATENTS_GRABBER>/pgb.py` and the row says the tool is an origin tool that is not shipped, to be pointed at the reader's own tool or deleted. The guard's own test O-L reads the `pgb.py" lookup` shape and still passes (added v1.2.0) |
+| E20 | `hooks/tests/test_literature_host_guard.py` | a two-line machine-specific note that printed whether the private tool exists on the origin machine becomes a comment (added v1.2.0) |
+| E21 | `skills/scientific-research-guide/references/engineering-measurement.md` | newly shipped (the advisor's Gate A routes measurement rounds to it); its closing section listed five private working documents by path and becomes a paragraph saying they are not shipped; the method text above it is unchanged (added v1.2.0) |
 | R2 | all text files (8 hits) | the lab's round identifier in provenance lines becomes "a research round" (dates and lesson ids kept) |
 | R3 | all text files (11 + 7 + 1 + 0 hits) | the school's library, its guide and its subscription wording become "a university library's", "the library guide", "an institutional subscription"; a fourth rule (a bare school name becomes "the university") is kept as a guard and now hits 0, since E4g handles the one remaining mention |
 | R4 | all text files (6 + 6 hits) | the private notes-vault folder and the private textbook folder become the tokens `<NOTES_VAULT>` and `<TEXTBOOKS>` |
@@ -285,7 +291,9 @@ overlay). Each edit below must hit its stated count or the build stops before wr
 The edits are applied by the maintainer's refresh script, which rebuilds `reference-impl/` into a scratch
 folder, compares it byte-for-byte with the repo copy, and screens every shipped text file against a private
 names list with planted positives; that script, the original strings and the list are not shipped.
-Three small allowances in the screen: two are synthetic drive-path strings that the hook tests need as input;
-the third is the generic Chinese field label for "thesis supervisor" as an NDLTD thesis record lists it, which appears
+Allowances in the screen: three are synthetic drive-path strings that the hook tests need as input (the guard
+test uses a made-up `X:` drive; v1.2.0 adds it); two synthetic strings in `connectors/access_policy.py` (a
+reserved-TLD probe address and the policy schema id `name@1`) are removed from that one file's text before the
+address detector runs, so a real address in it would still hit (added v1.2.0); the last is the generic Chinese field label for "thesis supervisor" as an NDLTD thesis record lists it, which appears
 twice in the researcher-genealogy template (`output-templates.md`) and is read by the screen's school heuristic (added
 v1.1.0). It is a field label, not a person or an institution, so it stays.

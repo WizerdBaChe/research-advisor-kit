@@ -154,6 +154,7 @@ def capture(work: Path) -> dict:
     env = dict(os.environ, HK_HOST_TOML=str(REPO / "verify" / "host.toml"), PYTHONIOENCODING="utf-8",
                CLAUDE_TELEMETRY_DIR=str(work / "telemetry"), LSE_RUN_HOME=str(work / "runs"),
                LSE_INBOX=str(work / "inbox"), LSE_BIB_HOME=str(work / "bib"))
+    env.pop("LSE_CONTACT_EMAIL", None)
     env.pop("LSE_ARXIV_CONTACT", None)
 
     def scrub(s: str) -> str:

@@ -87,7 +87,7 @@ The kit splits the two jobs between two roles:
 Paste this to Claude Code (or any agent that can read files and run Python):
 
 ```text
-Read AGENTS.md in https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.1.0 (use the pinned v1.1.0 release, not main) and follow its steps:
+Read AGENTS.md in https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.2.0 (use the pinned v1.2.0 release, not main) and follow its steps:
 1. Run verify/run_controls.py first, compare the result with verify/controls_run.txt and tell me;
 2. List the settings in docs/BUILD-SPEC.md §8 that must map to my environment (folders, environment variables, the two hook registrations) and wait for my confirmation;
 3. After I confirm, install the two skills, the hooks and the tools into my ~/.claude.
@@ -156,8 +156,14 @@ flowchart LR
 
 </details>
 
-## What's in this version (v1.1.0)
+## What's in this version (v1.2.0)
 
+- **New in v1.2.0:**
+  - The advisor routes engineering measurement rounds (a benchmark, tuning, comparing configurations, a hands-on model choice) to `references/engineering-measurement.md` BEFORE the first counted run: a one-page preregistration, run discipline, a review against predictions and a `prereg:` line; tier 4-5 model-choice questions get one more routing row. The origin's "local stats hub" note is not shipped; without one, skip that step.
+  - Literature host hook: a policy row may carry `owner_tool` (the local tool that owns retrieval from that host); a deny names it first, and an allowed retrieval gets one notice per session and host. The shipped patents.google.com row points at an origin tool, so it is a placeholder: point it at your own tool or delete the field. The policy file goes 59 -> 64 rows (DataCite metadata API, the official Google and Cloudflare documentation hosts, two AWS hosts banned for agent access).
+  - `fetchsrc.py` writes `待你開啟清單.md` into every run (a Traditional Chinese list for the user: each refused source, why, and how to hand it back); `citecheck.py` asks DataCite after a Crossref 404 (Zenodo and similar).
+  - The contact variable is now `LSE_CONTACT_EMAIL` (still opt-in, arXiv only, empty by default); the key-file hook is anchored on the credential name, K4 still 57 / 57.
+  - Acceptance: 19 / 19 controls (K1k 112 cases, 92 without PyMuPDF; K2 78 passed, 3 skipped).
 - **New in v1.1.0:**
   - The librarian gains four whole-corpus output formats (twelve in all): assumption census, method census, concept lineage and researcher genealogy (is a set of results one school's or independent?). They need at least 5 gathered sources and describe that set only, never the field.
   - `verify/apabib.py` builds APA 7 reference entries from DOIs or arXiv ids using registry records instead of typing; an id whose record cannot be fetched prints "needs manual check" with no entry body, and a run's ledger can be diffed for author order and year.

@@ -40,7 +40,7 @@
   PubMed) are called by `citecheck.py` without `--offline`, and `verify/apabib.py` (v1.1.0) calls Crossref,
   `api.datacite.org`, `doi.org/ra` (which registry holds a DOI) and the arXiv API through the same host policy
   (the two live-registry tests that would send requests stay skipped unless `LSE_LIVE_TESTS=1`). No contact address is sent unless the user sets
-  `LSE_ARXIV_CONTACT` (arXiv only). The controls copy `reference-impl/` into a scratch folder, mutate and
+  `LSE_CONTACT_EMAIL` (arXiv only). The controls copy `reference-impl/` into a scratch folder, mutate and
   delete it.
 - **If you only read and do not execute:** read `docs/EVIDENCE.md`, then `verify/controls_run.txt` as the
   result record, then the two `SKILL.md` files and `reference-impl/rules/literature-access.md`. Everything
@@ -74,7 +74,7 @@ python -X utf8 verify/run_controls.py <a-new-empty-dir>
 - `<a-new-empty-dir>` must not exist or be empty and must not overlap the repo: the script copies
   `reference-impl/` there, mutates the copy, and deletes it.
 - Needs Python 3.12 or newer (tested on 3.12.7) and `pip install -r verify/requirements.txt` (`pytest`, `idutils`,
-  `jsonschema`). PyMuPDF is optional: without it K1k runs 87 cases instead of 107 and its last line says the
+  `jsonschema`). PyMuPDF is optional: without it K1k runs 92 cases instead of 112 and its last line says the
   page-pointer (PDF) cases were skipped — report that to your user as "PDF path not checked here", not as a pass.
 - The controls never read an installed `~/.claude`: they point `CLAUDE_CONFIG_DIR` at an empty scratch folder and
   `LSE_HOST_POLICY` at the repo's policy file, so a machine with an older install gets the fresh-machine result.
@@ -108,7 +108,7 @@ Set `LSE_RUN_HOME` (and optionally `LSE_INBOX`, `LSE_BIB_HOME`) to a folder for 
 - Keep the gates two-sided: when you change a gate, keep or add its known-bad input and show it still fails.
 - `hooks/literature-host-policy.json` is the user's file: propose a row change, never make one on your own,
   and never answer a 403 / CAPTCHA by changing User-Agent, browser or profile.
-- `LSE_ARXIV_CONTACT` stays empty unless your user gives an address for arXiv; consent is per service.
+- `LSE_CONTACT_EMAIL` stays empty unless your user gives an address for arXiv; consent is per service.
 - A new domain profile follows `domains/domain-expansion-guide.md`; `profile-lint.py` 0 FAIL and an
   `eval-impact.py --update-baseline` belong to the same change as the manifest row.
 - The skills write Traditional Chinese for human deliverables; changing the language is a content decision

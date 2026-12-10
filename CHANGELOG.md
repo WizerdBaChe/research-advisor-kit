@@ -3,6 +3,62 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix. Format after Keep a Changelog.
 
+## [1.2.0] - 2026-12-10
+
+New capability in the hooks and the librarian, refreshed from the origin (commit `cfaf0a2ec9`, 2026-12-10):
+27 of the 101 files shipped in v1.1.0 changed and 1 file is added (`references/engineering-measurement.md`), 102 in
+all. Declared edits E1a/E1b are retired (the origin no longer holds an address in those files) and E17-E21 are
+new, see `docs/BUILD-SPEC.md` §9. The origin's own working-document paths and session ids stay out of the kit.
+
+### Added
+
+- `scientific-research-guide`: engineering measurement rounds (a benchmark, tuning, a configuration comparison, a
+  hands-on model or engine choice) now route to `references/engineering-measurement.md`: a one-page
+  preregistration before the first counted run, run discipline, a review against predictions, and the `prereg:`
+  line. The description also tells a model to read the advisor BEFORE the first run of such a round. Tier 4-5
+  routing gains a row for few-data model choice. The "local stats hub" it points at is the owner's own vault note
+  and is not shipped (E17): without one, skip that step.
+- `hooks/literature_host_guard.py`: a listed policy row may carry `owner_tool`, the local tool that owns retrieval
+  from that host. A deny on such a row names it first; an allowed WebFetch or shell retrieval to it gets one notice
+  per session and row. The shipped patents.google.com row names an origin tool that is not in the kit, so its
+  `owner_tool` is a placeholder (`<PATENTS_GRABBER>/pgb.py`, E19): point it at your own tool or delete the field.
+  New tests O-1 to O-10, O-L and O-M (K3).
+- `hooks/literature-host-policy.json`: 59 -> 64 host rows: `api.datacite.org` (metadata API); the official Google and
+  Cloudflare developer-documentation hosts (class `open`) admitted under the new `row_admission` block, which lets
+  the main loop add a vendor-documentation host with an open licence without asking; `builder.aws.com` and
+  `aws.amazon.com` as `agent_banned` after their site terms were read.
+- `verify/fetchsrc.py` writes `待你開啟清單.md` (a Traditional Chinese list for the user) into each run: every source
+  the program was refused (policy, challenge, host banned after the fetch) with why and how to hand it back; a
+  banned fetch is never marked handed back.
+- `verify/citecheck.py` falls back to DataCite after a clean Crossref 404 (Zenodo and other DataCite-registered DOIs),
+  keeps arXiv DOIs on the arXiv branch, and its identifier messages list the registries it actually asked.
+- `connectors/access_policy.py` is the one place that decides a contact address: `contact_for(host)` returns the
+  value of `LSE_CONTACT_EMAIL` for `arxiv.org` and `export.arxiv.org` only, and nothing for any other host.
+
+### Changed
+
+- The contact variable is now `LSE_CONTACT_EMAIL` (v1.1.0 and earlier: `LSE_ARXIV_CONTACT`, set by a declared edit).
+  Still opt-in, still arXiv only, still empty by default. The controls clear both names.
+- `hooks/secret_file_guard.py`: matching is anchored on the credential name; Google OAuth client files and a project
+  `secrets` folder are gated, a Grep glob is judged by what it selects, a metadata-only `git` statement no longer
+  switches off the check for the whole command. K4 is unchanged at 57 / 57.
+- `hooks/notice_budget.py`: the budget table names more origin hooks and their keys (per rule, per routed project, per
+  warning set), and two origin reminders are declared telemetry-only. Those hooks are not shipped; the table is the
+  one place a hook's notice count is set. `hooks/_lib/roots.py`: a host file that lists its own roles no longer falls
+  back to a data-root folder per role.
+- `verify/fetchsrc.py`: the excerpt scratch folder is keyed by the run's full path, and a scratch copy changed since
+  the fetch is refused. The `loop/` modules reconfigure stdout only when the stream supports it.
+
+### Verification
+
+- `verify/run_controls.py`: 19 / 19 (K1k 112 cases, 92 without PyMuPDF; K2 78 passed, 3 skipped, 77 / 4 without
+  PyYAML: the third skip is a test that needs the origin's unshipped `tools/copy-census`). K2 now expects those counts.
+- Fresh clone under an empty home and with each optional dependency blocked: `verify/fresh_clone_run.txt`.
+- `verify/unshipped_paths.txt`: 28 paths added (origin files and runtime logs the shipped text cites and the
+  kit does not ship); the path census reports 0 unlisted.
+- The routing baseline (`evals/routing-baseline.json`) was recomputed on the built kit: byte-identical apart from the date,
+  so the overlay file is unchanged.
+
 ## [1.1.0] - 2026-11-18
 
 New capability in the librarian and two hook changes, refreshed from the origin: 19 of the 96 files shipped in

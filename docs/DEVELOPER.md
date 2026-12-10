@@ -166,7 +166,7 @@ README 的「運作流程」圖（`docs/assets/flow.zh-TW.png`、英文版 `flow
 - 驗收不讀你已安裝的 `~/.claude`：`run_controls.py` 會把 `CLAUDE_CONFIG_DIR` 指到暫存區的空資料夾、`LSE_HOST_POLICY` 指到 repo 內的政策檔。
 - 機器根目錄由 `hooks/_lib/roots.py` 讀 `host.toml`（或環境變數 `HK_HOST_TOML` 指向的檔案）；乾淨環境用 `verify/host.toml`，所有選用根目錄都是 none。
 - 證據執行紀錄的位置：`LSE_RUN_HOME`、`LSE_INBOX`、`LSE_BIB_HOME`，沒設時用 host.toml 的 `NOTES_VAULT/literature/…`，兩者都沒有就停下來要你設定。
-- arXiv 禮貌性聯絡信箱：`LSE_ARXIV_CONTACT`，預設空白（不送任何聯絡資訊）。
+- arXiv 禮貌性聯絡信箱：`LSE_CONTACT_EMAIL`，預設空白（不送任何聯絡資訊）。
 
 ## 怎麼驗證
 
