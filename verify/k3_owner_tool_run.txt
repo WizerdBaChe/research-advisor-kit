@@ -1,4 +1,4 @@
-# K3 (test_literature_host_guard.py) run two ways, 2026-12-10, on reference-impl at cbcd9e7 (E19/E20b: O-L runs only while the patents.google.com row still carries the shipped placeholder)
+# K3 (test_literature_host_guard.py) run two ways, 2027-01-01, on reference-impl at 9e86b50 (E19/E20b: O-L runs only while the patents.google.com row still carries the shipped placeholder)
 # [shipped] = the repo's reference-impl as shipped; [deleted] = a scratch copy whose patents.google.com row has its owner_tool field removed
 [shipped] ok   O-1 a browser deny on an owner row names the tool, as item 0 before item 1
 [shipped] ok   O-2 a deny on a row without owner_tool names no owning tool (negative control)
@@ -16,6 +16,7 @@
 [shipped] ok   O-M the same call with owner_tool REMOVED from the row prints no owner notice (O-3 read the field)
 [shipped] ok   O-L the live patents.google.com row names pgb lookup
 [shipped] ALL TESTS PASSED
+[shipped] exit=0
 [deleted] ok   O-1 a browser deny on an owner row names the tool, as item 0 before item 1
 [deleted] ok   O-2 a deny on a row without owner_tool names no owning tool (negative control)
 [deleted] ok   O-3 an allowed WebFetch to an owner row gets a notice naming the tool, and is not denied
@@ -32,3 +33,4 @@
 [deleted] ok   O-M the same call with owner_tool REMOVED from the row prints no owner notice (O-3 read the field)
 [deleted] note O-L skipped: the patents.google.com row no longer carries the shipped placeholder (adapted: owner_tool='')
 [deleted] ALL TESTS PASSED
+[deleted] exit=0

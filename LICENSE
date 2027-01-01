@@ -1,10 +1,13 @@
 This repository is dual-licensed by content type.
 
-- Code — every `.py` file and JSON schema, the hook and policy files, and the program code of the
+- Code — every `.py` file and JSON schema, the hook and policy files, the store registry
+  `reference-impl/skills/literature-search-extract/loop/holdings.json`, and the program code of the
   acceptance controls, and the build sources of the README images under `docs/assets/` (`build_assets.py`,
   `flow.build.mjs`, the HTML and CSS pages in `docs/assets/src/`) — is licensed under the MIT License below.
 - Documentation and other content — Markdown files (skills, references, rules, specs, records), the
-  fictional test fixtures and images — is licensed under the Creative
+  fictional test fixtures, the support-reading
+  calibration set and its recorded results (`reference-impl/skills/literature-search-extract/evals/support-calibration.json`,
+  `reference-impl/skills/literature-search-extract/evals/support-calibration-results.json`) and images — is licensed under the Creative
   Commons Attribution 4.0 International License (CC BY 4.0); see `LICENSE-DOCS`.
 - Third-party material keeps its own licence; see `THIRD_PARTY_NOTICES.md`.
 

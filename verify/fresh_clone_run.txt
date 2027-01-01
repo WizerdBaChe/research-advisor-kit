@@ -1,10 +1,11 @@
-# fresh clone of main at 9e6f8b3, 2026-12-10, run under an EMPTY home: HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a new empty folder
-# python: the build machine's Python 3.12.7 with ITS site-packages, NOT a minimal venv (building one needs pip downloads; this run makes no network call beyond the kit's own controls). The 'nothing blocked' run therefore had PyMuPDF and PyYAML installed. No pip freeze is part of this record, and no minimal-venv run was made at v1.2.0 (the v1.1.0 record had one).
-# blocked runs: _control/_lib/block_imports.py --venv: the helper builds a throwaway venv WITH --system-site-packages (so the build machine's packages stay visible) and puts a sitecustomize that raises ModuleNotFoundError for the named modules into that venv's own site-packages, which python -I children also read; its --probe prints one row per name for the parent and one '(-I child)' row, all of which must read BLOCKED
+# fresh clone of main at 9e86b50, 2027-01-01, run under an EMPTY home: HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a new empty folder
+# python: the build machine's Python with ITS site-packages, NOT a minimal venv (building one needs pip downloads). The 'nothing blocked' run therefore had PyMuPDF and PyYAML installed. No pip freeze is part of this record.
+# blocked runs: _control/_lib/block_imports.py --venv: a throwaway venv WITH --system-site-packages whose own site-packages raises ModuleNotFoundError for the named modules, which python -I children also read; --probe prints one row per name for the parent and one '(-I child)' row, all of which must read BLOCKED
 # run: python -X utf8 verify/run_controls.py <scratch>
 # HOME=<empty-home>  USERPROFILE=<empty-home>  CLAUDE_CONFIG_DIR=<empty-home>/.claude
 
 ### empty home, nothing blocked
+
 env: python 3.12.7, Windows 11, pytest 9.1.1, pymupdf 1.26.7, idutils 1.7.0, jsonschema 4.26.0
 K1a  connectors/access_policy.py --selftest : exit 0, 'ok        live: an unlisted host is still refused at the same count (control)' -> ok
 K1b  connectors/pdf_index.py --selftest : exit 0, '6 cases (4 must-parse / 2 must-degrade-without-inventing), 0 broken — parser is calibrated' -> ok
@@ -16,10 +17,11 @@ K1g  loop/reflux.py --selftest : exit 0, '5 cases (2 must-reject / 3 must-accept
 K1h  loop/runs.py --selftest : exit 0, 'calibrated' -> ok
 K1i  verify/fetchsrc.py --selftest : exit 0, '0 broken — calibrated' -> ok
 K1j  verify/staleclaim.py --selftest : exit 0, '8 cases (5 must-pass / 3 must-fail), 0 broken — checker is calibrated' -> ok
-K1k  verify/citecheck.py --selftest --offline: exit 0, '112 cases (56 must-pass / 56 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
-K2   loop/tests pytest: exit 0, 78 passed, 3 skipped in 7.94s (expected 3 skipped) -> ok
+K1k  verify/citecheck.py --selftest --offline: exit 0, '217 cases (108 must-pass / 109 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
+K1l  verify/supportcheck.py --selftest : exit 0, 'calibrated: 0 failed' -> ok
+K2   loop/tests pytest: exit 0, 132 passed, 3 skipped in 3.24s (expected 3 skipped) -> ok
 K3   test_literature_host_guard.py: exit 0, 'ALL TESTS PASSED' -> ok
-K4   test_secret_file_guard.py: exit 0, 'must-deny: 57   must-pass: 57   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failures' -> ok
+K4   test_secret_file_guard.py: exit 0, 'must-deny: 130   must-pass: 66   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failure' -> ok
 K5   citecheck support: shipped span OK vs span 22->48 um FAIL -> ok
 K6   literature_host_guard WebFetch: arxiv.org allow (silent) vs ieeexplore deny -> ok
 K7   profile-lint FAIL/WARN: shipped (0, 0) vs routing-collision (2, 6) (want (2, 6)) vs frontmatter-drift (2, 0) (want (2, 0)) -> ok
@@ -28,7 +30,7 @@ K9   profile-lint after adding a row: no file 1 FAIL (closure True) vs unfilled 
 UNDT connectors/local_find.py --selftest: exit 2, 'UNDETERMINED: no textbook library on this machine' (needs a textbook library; not counted)
 UNDT connectors/textbook_ocr.py --selftest: exit 1, 'selftest: no text-layer PDF found under None' (needs a textbook library; not counted)
 
-19/19 controls ok, 2 undetermined (not counted)
+20/20 controls ok, 2 undetermined (not counted)
 exit=0
 
 ### empty home, PyMuPDF blocked (reaches the -I selftests: K1k runs its no-PyMuPDF branch) (blocked: fitz,pymupdf)
@@ -54,10 +56,11 @@ K1g  loop/reflux.py --selftest : exit 0, '5 cases (2 must-reject / 3 must-accept
 K1h  loop/runs.py --selftest : exit 0, 'calibrated' -> ok
 K1i  verify/fetchsrc.py --selftest : exit 0, '0 broken — calibrated' -> ok
 K1j  verify/staleclaim.py --selftest : exit 0, '8 cases (5 must-pass / 3 must-fail), 0 broken — checker is calibrated' -> ok
-K1k  verify/citecheck.py --selftest --offline: exit 0, '92 cases (48 must-pass / 44 must-fail), 0 broken — gate is calibrated [offline: stub resolvers] [page-pointer ' -> ok
-K2   loop/tests pytest: exit 0, 78 passed, 3 skipped in 4.01s (expected 3 skipped) -> ok
+K1k  verify/citecheck.py --selftest --offline: exit 0, '195 cases (98 must-pass / 97 must-fail), 0 broken — gate is calibrated [offline: stub resolvers] [page-pointer' -> ok
+K1l  verify/supportcheck.py --selftest : exit 0, 'calibrated: 0 failed' -> ok
+K2   loop/tests pytest: exit 0, 132 passed, 3 skipped in 3.46s (expected 3 skipped) -> ok
 K3   test_literature_host_guard.py: exit 0, 'ALL TESTS PASSED' -> ok
-K4   test_secret_file_guard.py: exit 0, 'must-deny: 57   must-pass: 57   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failures' -> ok
+K4   test_secret_file_guard.py: exit 0, 'must-deny: 130   must-pass: 66   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failure' -> ok
 K5   citecheck support: shipped span OK vs span 22->48 um FAIL -> ok
 K6   literature_host_guard WebFetch: arxiv.org allow (silent) vs ieeexplore deny -> ok
 K7   profile-lint FAIL/WARN: shipped (0, 0) vs routing-collision (2, 6) (want (2, 6)) vs frontmatter-drift (2, 0) (want (2, 0)) -> ok
@@ -66,7 +69,7 @@ K9   profile-lint after adding a row: no file 1 FAIL (closure True) vs unfilled 
 UNDT connectors/local_find.py --selftest: exit 2, 'UNDETERMINED: no textbook library on this machine' (needs a textbook library; not counted)
 UNDT connectors/textbook_ocr.py --selftest: exit 2, 'pymupdf (fitz) is required' (needs a textbook library; not counted)
 
-19/19 controls ok, 2 undetermined (not counted)
+20/20 controls ok, 2 undetermined (not counted)
 block_imports: child exit 0
 exit=0
 
@@ -91,10 +94,11 @@ K1g  loop/reflux.py --selftest : exit 0, '5 cases (2 must-reject / 3 must-accept
 K1h  loop/runs.py --selftest : exit 0, 'calibrated' -> ok
 K1i  verify/fetchsrc.py --selftest : exit 0, '0 broken — calibrated' -> ok
 K1j  verify/staleclaim.py --selftest : exit 0, '8 cases (5 must-pass / 3 must-fail), 0 broken — checker is calibrated' -> ok
-K1k  verify/citecheck.py --selftest --offline: exit 0, '112 cases (56 must-pass / 56 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
-K2   loop/tests pytest: exit 0, 77 passed, 4 skipped in 4.29s (expected 4 skipped) -> ok
+K1k  verify/citecheck.py --selftest --offline: exit 0, '217 cases (108 must-pass / 109 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
+K1l  verify/supportcheck.py --selftest : exit 0, 'calibrated: 0 failed' -> ok
+K2   loop/tests pytest: exit 0, 131 passed, 4 skipped in 4.74s (expected 4 skipped) -> ok
 K3   test_literature_host_guard.py: exit 0, 'ALL TESTS PASSED' -> ok
-K4   test_secret_file_guard.py: exit 0, 'must-deny: 57   must-pass: 57   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failures' -> ok
+K4   test_secret_file_guard.py: exit 0, 'must-deny: 130   must-pass: 66   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failure' -> ok
 K5   citecheck support: shipped span OK vs span 22->48 um FAIL -> ok
 K6   literature_host_guard WebFetch: arxiv.org allow (silent) vs ieeexplore deny -> ok
 K7   profile-lint FAIL/WARN: shipped (0, 0) vs routing-collision (2, 6) (want (2, 6)) vs frontmatter-drift (2, 0) (want (2, 0)) -> ok
@@ -103,7 +107,7 @@ K9   profile-lint after adding a row: no file 1 FAIL (closure True) vs unfilled 
 UNDT connectors/local_find.py --selftest: exit 2, 'UNDETERMINED: no textbook library on this machine' (needs a textbook library; not counted)
 UNDT connectors/textbook_ocr.py --selftest: exit 1, 'selftest: no text-layer PDF found under None' (needs a textbook library; not counted)
 
-19/19 controls ok, 2 undetermined (not counted)
+20/20 controls ok, 2 undetermined (not counted)
 block_imports: child exit 0
 exit=0
 
@@ -134,10 +138,11 @@ K1g  loop/reflux.py --selftest : exit 0, '5 cases (2 must-reject / 3 must-accept
 K1h  loop/runs.py --selftest : exit 0, 'calibrated' -> ok
 K1i  verify/fetchsrc.py --selftest : exit 0, '0 broken — calibrated' -> ok
 K1j  verify/staleclaim.py --selftest : exit 0, '8 cases (5 must-pass / 3 must-fail), 0 broken — checker is calibrated' -> ok
-K1k  verify/citecheck.py --selftest --offline: exit 0, '112 cases (56 must-pass / 56 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
-K2   loop/tests pytest: exit 0, 78 passed, 3 skipped in 2.91s (expected 3 skipped) -> ok
+K1k  verify/citecheck.py --selftest --offline: exit 0, '217 cases (108 must-pass / 109 must-fail), 0 broken — gate is calibrated [offline: stub resolvers]' -> ok
+K1l  verify/supportcheck.py --selftest : exit 0, 'calibrated: 0 failed' -> ok
+K2   loop/tests pytest: exit 0, 132 passed, 3 skipped in 4.06s (expected 3 skipped) -> ok
 K3   test_literature_host_guard.py: exit 0, 'ALL TESTS PASSED' -> ok
-K4   test_secret_file_guard.py: exit 0, 'must-deny: 57   must-pass: 57   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failures' -> ok
+K4   test_secret_file_guard.py: exit 0, 'must-deny: 130   must-pass: 66   undetermined (not counted): 3   unclassifiable shape (fail-open): 3   failure' -> ok
 K5   citecheck support: shipped span OK vs span 22->48 um FAIL -> ok
 K6   literature_host_guard WebFetch: arxiv.org allow (silent) vs ieeexplore deny -> ok
 K7   profile-lint FAIL/WARN: shipped (0, 0) vs routing-collision (2, 6) (want (2, 6)) vs frontmatter-drift (2, 0) (want (2, 0)) -> ok
@@ -146,7 +151,7 @@ K9   profile-lint after adding a row: no file 1 FAIL (closure True) vs unfilled 
 UNDT connectors/local_find.py --selftest: exit 2, 'UNDETERMINED: no textbook library on this machine' (needs a textbook library; not counted)
 UNDT connectors/textbook_ocr.py --selftest: exit 1, 'selftest: no text-layer PDF found under None' (needs a textbook library; not counted)
 
-19/19 controls ok, 2 undetermined (not counted)
+20/20 controls ok, 2 undetermined (not counted)
 block_imports: child exit 0
 exit=0
 

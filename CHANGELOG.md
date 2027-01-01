@@ -3,6 +3,67 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix. Format after Keep a Changelog.
 
+## [1.3.0] - 2027-01-01
+
+New capability, refreshed from the origin (commit `1f4715b393`, 2027-01-01): 24 of the 102 files shipped in
+v1.2.0 changed and 10 are added, 112 in all. New declared edits E26-E33 and D4, see `docs/BUILD-SPEC.md` §9.
+
+### Added
+
+- Self-consistency read (`references/writing-norms/self-consistency.md`, with `claim-reach.md`): for content
+  that carries numbers, figures, a comparison or a citation, before it leaves or before it becomes a baseline,
+  a reader who did not write it checks whether the numbers, figures and citations agree with each other and with
+  their sources. Seven kinds of question. The advisor's submission checklist, its step for taking over someone
+  else's data or number (new trigger phrase 「接手別人的數據當基準」) and the librarian's reports delivered as
+  files point to it. It is a written procedure; no tool enforces it.
+- Support reading (`verify/supportcheck.py`, with a calibration set of 52 items over 18 arXiv abstracts): a
+  reader that wrote none of the claims judges whether each cited passage carries its claim (runs past `quick`,
+  and any number somebody will act on). `runs.py check` gains V10, which only warns.
+- `loop/holdings.py`: which claims this machine already holds about a paper. `fetchsrc.py` prints
+  `ALREADY HELD` before a fetch and fetches anyway. The shipped registry names the evidence runs only.
+- `hooks/literature_host_guard.py`: the background browser without a login may open a page that a note of your
+  own site cites, on an `open` row whose terms were read (`cited_capture`). The note path ships as a
+  placeholder, so nothing is granted until you set it.
+- Host policy: 64 -> 70 rows (four university repositories as `open`, two as `agent_banned` after a measured
+  challenge).
+
+### Changed
+
+- The advisor's instructions are much shorter. It no longer returns a fixed six-part diagnosis: it answers the
+  question asked and adds a skipped prerequisite or a later risk when it matters. Gates C, D and E are three
+  short rules; an analysis you asked for runs without a second question. It asks instead of assuming only when
+  the answer would change the study and the material does not say. A domain profile may carry a "Local
+  material" section that is run before advising.
+- The librarian: an inline `quick` answer no longer ends with the gaps/confidence block and loop footer; claims
+  already held are looked up before a search; the failure-mode list keeps #1 and #8-#11.
+- `verify/citecheck.py`: a number quoted with another unit of the same kind is a FAIL (outside the quoted span, or
+  a unit a PDF text layer tends to lose, a WARN); a patent number, a standard or a page address is admitted only
+  in a known form with its stored text (WARN); a registry that gives no answer is reported as not confirmed, not
+  as nonexistent (still FAIL); an arXiv outage falls back to DataCite; authors match on whole words; a stored
+  text that names neither the title nor the identifier is a WARN.
+- `verify/fetchsrc.py` takes a bare run id for `--run` and refuses a mistyped run folder (exit 2). `runs.py`
+  mentions runs left open for more than 7 days.
+- `hooks/literature_host_guard.py`: a browser address is read as a browser reads a backslash; an address that a
+  shell command only prints or looks up locally is no longer judged.
+- `hooks/secret_file_guard.py`: a few code spellings that are no key file are no longer denied (a key attribute in
+  Python fed on stdin, the licence-id filter of a `gh search`, a geometry's bounding-polygon attribute, one
+  function call of an origin tool). K4 is now 130 must-deny / 66 must-pass.
+- `connectors/textbook_index.py --search` says what it read when nothing matches. Hook messages are shorter.
+
+### Fixed
+
+- `verify/citecheck.py --selftest` fails one case from 2027-01-01 on (a fixed year in the test fixture). v1.2.0
+  does too; checked against its tag. Ledger checks were not affected, only the self-test.
+- The advisor's evals no longer describe the removed six-part diagnosis (the cases were not re-run), and the
+  verification gate states the self-test's current count, 217 cases.
+
+### Measured
+
+- 20 / 20 controls, 2 undetermined (no textbook library); new K1l (`supportcheck.py --selftest`). K1k 217
+  cases, 195 without PyMuPDF; K2 132 passed, 3 skipped. Fresh clone under an empty home, plus runs with
+  PyMuPDF, PyYAML and the OCR packages blocked (`verify/fresh_clone_run.txt`). The support reading's accuracy
+  figures are the origin's (2026-12-22) and were not re-measured here.
+
 ## [1.2.0] - 2026-12-10
 
 New capability in the hooks and the librarian, refreshed from the origin (commit `cfaf0a2ec9`, 2026-12-10):

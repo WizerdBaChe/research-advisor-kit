@@ -34,7 +34,7 @@ The kit splits the two jobs between two roles:
 
 | | Role | What you get | What holds it in place |
 |---|---|---|---|
-| **① Research advisor** (scientific-research-guide) | methodology co-pilot | your position on a 7-tier framework (Tier 0 question framing → Tier 7 iteration and synthesis); a six-part diagnosis ("done, missing, next step, risks, basis for the method choice"); templates for research plans, statistical analysis plans, V&V reports | five gates: locate before advising, verify methods and standards before stating them, never touch your data or code unasked, deliverables go to a new file by default, a downstream problem goes back to the upstream tier |
+| **① Research advisor** (scientific-research-guide) | methodology co-pilot | your position on a 7-tier framework (Tier 0 question framing → Tier 7 iteration and synthesis); an answer to what you asked, with the next step and why, plus any skipped prerequisite and later risk; templates for research plans, statistical analysis plans, V&V reports | five gates: locate before advising, verify methods and standards before stating them, never fabricate data or results, never change your data or swap a model without your yes, deliverables go to a new file by default, a downstream problem goes back to the upstream tier |
 | **② Librarian** (literature-search-extract) | the service the advisor sends out when literature is needed; can also be called directly | evidence tables, parameter sheets, method comparisons, annotated bibliographies extracted to your request, each row with its source location and access level | every load-bearing claim goes into an evidence ledger: the quoted span must appear verbatim in the retrieved text and the claim's numbers must appear in the span; what could not be found is written as "not found, searched here", never invented |
 
 ## At a glance
@@ -75,6 +75,7 @@ The kit splits the two jobs between two roles:
 - **Asking for direction when the research is stuck:** "My experiments are done, can I start writing?" "Which test for three groups with n=6?" "What is missing before submission?" The advisor locates the stage first, then gives the next step and the reasons.
 - **Literature values and evidence tables:** "Find literature values of X as a parameter sheet", "the Methods of this paper", "how textbooks define X". Every row the librarian returns carries a source location, an access level, and what could not be found.
 - **Checking citations you already have:** write the sentence and its source into an evidence ledger; `citecheck.py` checks the span is in the source, the numbers match, plus bibliographic metadata and retraction status.
+- **Self-consistency read before it leaves:** a reader who did not write the document checks whether its numbers, figures and citations agree with each other and with their sources, in seven kinds of question ([the list](reference-impl/references/writing-norms/self-consistency.md), Traditional Chinese title, English body). It is a written procedure; no tool enforces it.
 - **Building a domain profile for your own field:** follow `domain-expansion-guide.md` and `_template.md` to write your domain knowledge (physical limits, common misuse, typical value ranges, pitfalls to raise unasked); `profile-lint.py` checks the format, `eval-impact.py` shows which test cases a change affects.
 - **Keeping an agent's fetching within the rules:** the hook blocks publishers the policy file bans for programs; a CAPTCHA or anti-bot page is handed to you, never retried under another identity.
 
@@ -87,7 +88,7 @@ The kit splits the two jobs between two roles:
 Paste this to Claude Code (or any agent that can read files and run Python):
 
 ```text
-Read AGENTS.md in https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.2.0 (use the pinned v1.2.0 release, not main) and follow its steps:
+Read AGENTS.md in https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.3.0 (use the pinned v1.3.0 release, not main) and follow its steps:
 1. Run verify/run_controls.py first, compare the result with verify/controls_run.txt and tell me;
 2. List the settings in docs/BUILD-SPEC.md §8 that must map to my environment (folders, environment variables, the two hook registrations) and wait for my confirmation;
 3. After I confirm, install the two skills, the hooks and the tools into my ~/.claude.
@@ -98,7 +99,7 @@ Do not change any check's verdict and do not edit hooks/literature-host-policy.j
 
 | You say | Who takes it | What happens |
 |---|---|---|
-| "My research is stuck on…", "what should I do next", "how do I design this experiment" | research advisor | locate the stage → six-part diagnosis; when literature is needed, a fixed-format request goes to the librarian |
+| "My research is stuck on…", "what should I do next", "how do I design this experiment" | research advisor | locate the stage → answer the question and name the next step; when literature is needed, a fixed-format request goes to the librarian |
 | "Find papers on X", "look up the literature value of this parameter" | librarian | split the need → search → tag access level → extract → citation check → deliver, with gaps (what was not found) and a credibility note |
 | "Find 5 papers on X for an evidence table" | librarian (advisor stays out) | a pure retrieval request; the advisor runs no diagnosis |
 
@@ -156,8 +157,15 @@ flowchart LR
 
 </details>
 
-## What's in this version (v1.2.0)
+## What's in this version (v1.3.0)
 
+- **New in v1.3.0:**
+  - [Self-consistency read](reference-impl/references/writing-norms/self-consistency.md): for anything with numbers, figures or citations, before it leaves or before someone else's data becomes your baseline, a reader who did not write it checks that it agrees with itself and with what it cites, in seven kinds of question. The advisor's submission checklist, the data takeover step and the librarian's file reports point to it. No tool enforces it.
+  - A support reading (`supportcheck.py`): a reader who wrote none of the claims judges whether each cited passage carries its claim. `citecheck.py` also catches a right number with a wrong unit.
+  - Checked claims are remembered: before a fetch, the librarian says what this machine already holds from that paper (`ALREADY HELD`).
+  - The advisor's instructions are shorter: no fixed six-part diagnosis, it answers what you asked.
+  - Fixed: one case of the citation checker's self-test fails from 2027-01-01 (v1.2.0 does too).
+  - Acceptance: 20 / 20 controls.
 - **New in v1.2.0:**
   - The advisor routes engineering measurement rounds (a benchmark, tuning, comparing configurations, a hands-on model choice) to `references/engineering-measurement.md` BEFORE the first counted run: a one-page preregistration, run discipline, a review against predictions and a `prereg:` line; tier 4-5 model-choice questions get one more routing row. The origin's "local stats hub" note is not shipped; without one, skip that step.
   - Literature host hook: a policy row may carry `owner_tool` (the local tool that owns retrieval from that host); a deny names it first, and an allowed retrieval gets one notice per session and host. The shipped patents.google.com row points at an origin tool, so it is a placeholder: point it at your own tool or delete the field. The policy file goes 59 -> 64 rows (DataCite metadata API, the official Google and Cloudflare documentation hosts, two AWS hosts banned for agent access). `row_admission` records the origin owner's standing ruling, not yours: your agent needs your own ruling before using it to add a host row.
@@ -182,7 +190,7 @@ Since v1.0.0:
 - Both skills published in full: method files, scripts, schemas, tests; a de-identified byte copy (`reference-impl/`).
 - Shipped hooks: the publisher access policy (`literature_host_guard.py` + policy file) and the API-key guard (`secret_file_guard.py`), each with tests.
 - **No domain profiles ship:** the origin's domain knowledge is concentrated in a few research directions; the public edition keeps only the rules, template and checking tools for adding and maintaining one, and the domain list is empty.
-- Acceptance scripts K1–K9, each printing both values "correct version vs deliberately broken version"; the local record has 19 of 19 passing, 2 undetermined because they need a local textbook library (not counted).
+- Acceptance scripts K1–K9, each printing both values "correct version vs deliberately broken version"; the local record has 20 of 20 passing, 2 undetermined because they need a local textbook library (not counted).
 
 ## You want… read…
 
@@ -198,14 +206,14 @@ Since v1.0.0:
 
 ## Limits
 
-- **The citation check is a sieve, not a proof:** `citecheck.py` proves "the span is really in the retrieved text and the numbers appear"; **whether that span supports your claim still needs a human**. Which rules code enforces and which are process rules: the Enforcement map in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+- **The citation check is a sieve, not a proof:** `citecheck.py` proves "the span is really in the retrieved text and the numbers appear"; **a script cannot tell whether that span supports your claim**. The support reading is done by another agent (the origin measured it on a set with known answers built from abstracts with clean errors, so read the figures as a ceiling; they are in [`verification-gate.md`](reference-impl/skills/literature-search-extract/references/verification-gate.md), "The support reading"); open the source yourself for anything that matters. Which rules code enforces and which are process rules: the Enforcement map in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 - **It guards against carelessness, not deliberate evasion:** the gates catch a quote typed from memory, a copied number and a fetch that skipped `fetchsrc.py`; they do not stop an agent that sets out to get around them (the source record is unsigned, the hook reads only literal URLs). Details: "不宣稱" in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
-- **Most of the advisor's judgement is process rules:** locating the stage, the six-part diagnosis and leaving your data alone are done by the agent from SKILL.md, not enforced by code; the shipped eval set has only 5 cases, and it grades whether the rules are wired in, not whether the advice is right.
+- **Most of the advisor's judgement is process rules:** locating the stage, how it answers and leaving your data alone are done by the agent from SKILL.md, not enforced by code; the shipped eval set has only 5 cases, and it grades whether the rules are wired in, not whether the advice is right.
 - **No domain knowledge:** the domain list is empty and the advisor answers from the generic framework; domain depth means writing your own profile.
 - **No paywall workarounds:** a source the policy bans or an anti-bot page answers is always recorded as "not retrieved, handed to the user". The policy's host list was checked at one point in time; publisher terms change.
 - **Tested only on Windows 11 + Python 3.12** (3.12 or newer required, packages in `verify/requirements.txt`; no API key needed); three failures an outside reader measured on macOS are fixed but not re-run on macOS. The local textbook library and the Zotero connector need your own data, and in a clean environment the textbook tool's self-test can only report "undetermined".
 - **Two flaws in the deny message are kept as shipped:** one policy row's quoted basis (and the same passage in `search-sources.md`) was already truncated at the origin (it breaks off at "through an entitled se"); the false-positive reporter the message points to, `tools/hook-deny-lint/report_fp.py`, is not shipped. Neither changes the allow/deny verdict.
-- **Some shipped text points at origin tools this repo does not have:** after a successful `runs.py register` the code calls the origin's research graph (a people-and-papers relation graph, `tools/research-graph/`), and the researcher-genealogy format suggests querying it first. The graph is not shipped: when it is absent the call is skipped and the register result is unchanged, and the genealogy table is always built by hand (so is `rg.py independence` in `output-templates.md` §12). The extraction step "query each undefined name before writing" used the origin's `tools/term-log/termlog.py`, also not shipped: do it by hand and say in the deliverable what you checked, or "not queried". The policy file's patents.google.com `owner_tool` also names an origin tool (only a placeholder path ships): point it at your own tool or delete the field; the advisor's "local stats hub" is the owner's private note, skip that step without one. The full list is `verify/unshipped_paths.txt`.
+- **Some shipped text points at origin tools this repo does not have:** after a successful `runs.py register` the code calls the origin's research graph (a people-and-papers relation graph, `tools/research-graph/`), and the researcher-genealogy format suggests querying it first. The graph is not shipped: when it is absent the call is skipped and the register result is unchanged, and the genealogy table is always built by hand (so is `rg.py independence` in `output-templates.md` §12). The extraction step "query each undefined name before writing" used the origin's `tools/term-log/termlog.py`, also not shipped: do it by hand and say in the deliverable what you checked, or "not queried". The policy file's patents.google.com `owner_tool` also names an origin tool (only a placeholder path ships): point it at your own tool or delete the field; `recall.py`, which the librarian names for finding checked claims by words, is not shipped (use `loop/holdings.py have`); the advisor's "local stats hub" is the owner's private note, skip that step without one. The full list is `verify/unshipped_paths.txt`.
 - More limits and the manual acceptance checklist: [`docs/DEVELOPER.md`](docs/DEVELOPER.md#限制) (Traditional Chinese).
 
 ## Author

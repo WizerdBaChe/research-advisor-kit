@@ -11,8 +11,8 @@ disagree, the `SKILL.md` wins and this file has a defect.
 Two Claude Code skills that work as a pair. `scientific-research-guide` is the research ADVISOR: it
 locates where the user is on a 7-tier research framework (Tier 0 framing to Tier 7 cross-cutting), runs
 five gates (A triage with Step 0 domain routing and Step 0.5 scope check, B verify-before-asserting,
-C non-intrusion, D deliverable form, E iteration feedback), returns a six-part diagnosis (locate, done,
-missing, next, risks, method guidance), and keeps continuity in a user-owned `research-state.md`.
+C the user's data, D documents, E iteration feedback), answers the question asked (adding a skipped
+prerequisite or a later risk when it matters), and keeps continuity in a user-owned `research-state.md`.
 Domain knowledge sits in pluggable "domain profiles" (Layer B) registered in `domains/_routing.md`; this
 kit ships the maintenance rules and tools for them but no profile. `literature-search-extract` is the
 LIBRARIAN service the advisor delegates to (Mode 2 request/result contract): it finds sources, tags what
@@ -20,7 +20,9 @@ was actually read, extracts with locators into a caller-specified format, and re
 support it cannot show. Its gate is a script: every load-bearing claim gets an evidence-ledger row naming
 the exact support span, and `verify/citecheck.py` proves the span is verbatim in the retrieved text, that
 the numbers in the claim are in the span, that metadata and provenance match, and that the work is not
-retracted. A host access policy (a JSON file, a PreToolUse hook, and the fetch tool) keeps the agent off
+retracted. A second reader that wrote none of the claims then judges whether each passage carries its claim
+(`verify/supportcheck.py`). Both skills also point at a written self-consistency read
+(`references/writing-norms/`), which no tool enforces. A host access policy (a JSON file, a PreToolUse hook, and the fetch tool) keeps the agent off
 hosts whose terms forbid agents and hands anti-bot challenges to the user.
 
 ## 1. Components and who calls whom
@@ -28,14 +30,15 @@ hosts whose terms forbid agents and hands anti-bot challenges to the user.
 | component | path (under `reference-impl/`) | role |
 |---|---|---|
 | advisor | `skills/scientific-research-guide/` | SKILL.md (gates), `references/` (tier framework, method selection, engineering-measurement rounds, deliverables, user-supplied citations inbox rules), `domains/` (empty manifest, template, expansion guide), `tools/` (profile-lint, routing_sim, eval-impact, profile_frontmatter), `evals/` (five domain-free cases + lint fixtures) |
-| librarian | `skills/literature-search-extract/` | SKILL.md (P1-P5), `references/`, `connectors/` (registry, probe, access_policy, local corpus tools), `verify/` (citecheck, fetchsrc, pagestore, spannorm, staleclaim), `loop/` (run store, identity keys, reflux, inbox, schemas, tests), `consumers/` (caller registry) |
+| librarian | `skills/literature-search-extract/` | SKILL.md (P1-P5), `references/`, `connectors/` (registry, probe, access_policy, local corpus tools), `verify/` (citecheck, supportcheck, fetchsrc, pagestore, spannorm, unitnorm, staleclaim), `loop/` (run store, identity keys, reflux, inbox, holdings, schemas, tests), `consumers/` (caller registry) |
 | host access hook | `hooks/literature_host_guard.py`, `hooks/literature-host-policy.json` | PreToolUse deny of agent fetches to `agent_banned` / `institutional_only` hosts and of browser surfaces the policy does not grant |
 | secret hook | `hooks/secret_file_guard.py`, `tools/secret-guard-test/` | PreToolUse deny of reads that would print `connectors/.env` values |
-| hook support | `hooks/deny_receipt.py`, `hooks/notice_budget.py`, `hooks/_lib/roots.py`, `hooks/_lib/telemetry.py` | deny receipts, the once-per-session notice budget (fail-open: without it every notice prints), machine roots from `host.toml`, locked log appends |
+| hook support | `hooks/deny_receipt.py`, `hooks/notice_budget.py`, `hooks/_lib/roots.py`, `hooks/_lib/telemetry.py`, `hooks/_lib/shellwords.py` | deny receipts, the once-per-session notice budget (fail-open: without it every notice prints), machine roots from `host.toml`, locked log appends |
 | rule | `rules/literature-access.md` | the prose boundary the hook, the policy and `fetchsrc.py` implement |
+| written procedures | `references/writing-norms/self-consistency.md`, `claim-reach.md` | whether two places that speak of the same thing agree (seven kinds of question, a reader who did not write it); how far wording may go. No tool enforces either |
 
 Call graph: the user's turn reaches the advisor (Gate A: continuity check, Step 0 routing, Step 0.5 scope
-check, tier mapping, six-part diagnosis). A pure retrieval or extraction turn, and any Gate B need for
+check, tier mapping, answer). A pure retrieval or extraction turn, and any Gate B need for
 sources, goes to the librarian with a request contract. The librarian runs P1 targets, P2 search
 (connectors, local corpus, WebSearch/WebFetch, recall check), P3 triage and access tags, P4 extraction
 with locators, P4.5 evidence ledger and `citecheck.py`, P5 deliverable with gaps, confidence and `run_id`.
@@ -45,19 +48,20 @@ hook is the same policy at the tool layer for every other fetch path. Evidence r
 
 ## 2. Advisor contract (normative; source: scientific-research-guide SKILL.md)
 
-- Advisor, not operator: no analysis code, experiment execution, dataset change, tool install or commit
-  unless the user asks; offer and wait (Gate C). Reading files the user points at is always fine.
+- The study is the user's (Gate C): data and results are never fabricated; without their yes no dataset is
+  overwritten, deleted or changed in place and no model is swapped; an analysis they asked for runs without a
+  second question, one they did not ask for is offered.
 - Gate A order: continuity check (`research-state.md` if present), Step 0 domain routing through
   `domains/_routing.md` (four-rung ladder: literal anchor, scope match with stated basis, two-plus
   candidates then ONE routing question, none then generic framework and say so), Step 0.5 scope check,
-  tier mapping, six-part diagnosis.
+  tier mapping, then the answer to what was asked (a test, design or metric named with its judgement criterion).
 - Step 0.5: a turn with no research-stage question (find papers, make an evidence table) skips tier
-  mapping and diagnosis, hands the search to the librarian, and treats any loaded profile as search context
+  mapping, hands the search to the librarian, and treats any loaded profile as search context
   only.
 - Gate B: method canon, reporting standards and tool facts are verified against a current source before
   being asserted; the sourcing sub-task is delegated to the librarian, the judgement stays with the advisor.
-- Gate D: default NEW file, never overwrite a research document; updating `research-state.md` is offered
-  and written only on the user's yes, appended not rewritten.
+- Gate D: documents are new files, never overwriting a research document. Updating `research-state.md` is
+  offered when a stage closes or a key decision settles and written only on the user's yes (Gate A).
 - Gate E: a downstream failure names the upstream tier to revisit; a symptom that recurs a second time
   triggers a current-versus-canonical comparison plus one diagnostic question before any further advice.
 - With no profile loaded the advisor answers from the generic tier framework and says so.
@@ -77,6 +81,11 @@ hook is the same policy at the tool layer for every other fetch path. Evidence r
 - Copyright boundary: short quotations with locator, paraphrase by default, never full sections.
 - P4.5: one JSONL ledger row per load-bearing claim (claim, identifier, locator, access tag, exact support
   span, path to the retrieved text, access route); every numeric or disputed claim gets a row at every depth.
+- After P4.5, every run past `quick` (and any number somebody will act on) has its claims read against their
+  passages: `supportcheck.py packet`, a fresh reader that wrote none of them, `collect`. A source nobody could
+  read is `not-checked`, never support.
+- Before a search or a fetch, claims already held are looked up (`loop/holdings.py`; the shipped registry
+  names the evidence runs).
 - Output formats (v1.1.0): twelve; the last four (assumption census, method census, concept lineage, researcher
   genealogy) are cross-corpus: they need a gathered run corpus of at least five sources and describe that corpus,
   never the field. Researcher genealogy draws an `advisor` edge only from a stated source; the origin's
@@ -99,7 +108,8 @@ Worked fixtures: `skills/literature-search-extract/loop/tests/fixtures/good-run/
 `bad-run/` (must fail). Since v1.2.0 `fetchsrc.py` also writes `待你開啟清單.md` into the run folder when a
 fetch is refused (policy, challenge, host banned after the fetch): a Traditional Chinese list for the user with
 each blocked URL, why a program may not read it and how to hand it back; a URL already listed keeps one entry,
-and a transport error (404, 5xx, timeout) is not listed.
+and a transport error (404, 5xx, timeout) is not listed. Since v1.3.0 the folder may also hold
+`support.json` (every support reading with the hashes it was given on) and `--run` accepts a bare run id.
 
 ## 5. Gate design (applies to every gate here)
 
@@ -144,10 +154,11 @@ Machine tolerance: Python 3.12 or newer (tested on 3.12.7; 3.11 not tested), pyt
 | K1h | `loop/runs.py --selftest` | exit 0, output contains "calibrated" | (inside) |
 | K1i | `verify/fetchsrc.py --selftest` | exit 0, "0 broken - calibrated" | refused host, challenge, per-host cap (inside, stub transport) |
 | K1j | `verify/staleclaim.py --selftest` | exit 0, "8 cases (5 must-pass / 3 must-fail), 0 broken" | the 3 must-fail cases (inside) |
-| K1k | `verify/citecheck.py --selftest --offline` | exit 0, "112 cases (56 must-pass / 56 must-fail), 0 broken" (without PyMuPDF: 92 cases and "[page-pointer cases skipped: no PyMuPDF]") | the 56 must-fail cases (inside) |
-| K2 | `pytest loop/tests` | exit 0, "78 passed, 3 skipped", or "77 passed, 4 skipped" when PyYAML is not installed (K2 asserts exactly that skip count and no failure; two of the skipped are the live-registry tests of `test_apabib.py`, which `LSE_LIVE_TESTS=1` runs, and then they send two requests to Crossref; the third needs the origin's `tools/copy-census`, which is not shipped, and is always skipped) | (assertions inside, incl. register refusing a FAIL citecheck.json) |
+| K1k | `verify/citecheck.py --selftest --offline` | exit 0, "217 cases (108 must-pass / 109 must-fail), 0 broken" (without PyMuPDF: 195 cases and "[page-pointer cases skipped: no PyMuPDF]") | the 109 must-fail cases (inside) |
+| K1l | `verify/supportcheck.py --selftest` | exit 0, "calibrated: 0 failed" (no model is called) | stale, unread and wrong-answer cases are refused (inside) |
+| K2 | `pytest loop/tests` | exit 0, "132 passed, 3 skipped", or "131 passed, 4 skipped" when PyYAML is not installed (K2 asserts exactly that skip count and no failure; two of the skipped are the live-registry tests of `test_apabib.py`, which `LSE_LIVE_TESTS=1` runs, and then they send two requests to Crossref; the third needs the origin's `tools/copy-census`, which is not shipped, and is always skipped) | (assertions inside, incl. register refusing a FAIL citecheck.json) |
 | K3 | `hooks/tests/test_literature_host_guard.py` | exit 0 and "ALL TESTS PASSED" | the D-* deny cases (inside) |
-| K4 | `tools/secret-guard-test/test_secret_file_guard.py` | exit 0 and "failures: 0"; must-deny 57, must-pass 57 | the 57 must-deny shapes; 3 undetermined and 3 unclassifiable-shape (fail-open) are reported, not counted |
+| K4 | `tools/secret-guard-test/test_secret_file_guard.py` | exit 0 and "failures: 0"; must-deny 130, must-pass 66 | the 130 must-deny shapes; 3 undetermined and 3 unclassifiable-shape (fail-open) are reported, not counted |
 | K5 | citecheck support check on `good-run` | support verdict `OK` (span found verbatim) | the same row with "22 um" changed to "48 um" in span and "= 22 μm" to "= 48 μm" in claim: support verdict `FAIL` |
 | K6 | `literature_host_guard.py` fed a WebFetch payload | arXiv URL: silent allow (exit 0, no output) | the IEEE Xplore document URL: `permissionDecision` = `deny` |
 | K7 | `profile-lint.py --root` on three trees | shipped skill root: (0 FAIL, 0 WARN) | `evals/fixtures/routing-collision`: (2, 6); `evals/fixtures/frontmatter-drift`: (2, 0) |
@@ -156,7 +167,7 @@ Machine tolerance: Python 3.12 or newer (tested on 3.12.7; 3.11 not tested), pyt
 
 Not counted (reported as `UNDT`): `connectors/local_find.py --selftest` and `connectors/textbook_ocr.py
 --selftest` need a local textbook library; on a machine without one they exit non-zero and the transcript
-says so. The expected final line on a clean machine is `19/19 controls ok, 2 undetermined (not counted)` (recorded with the build machine's packages; no minimal-venv run at v1.2.0).
+says so. The expected final line on a clean machine is `20/20 controls ok, 2 undetermined (not counted)` (recorded with the build machine's packages; no minimal-venv run at v1.3.0).
 Every control reads the repo's files only: `run_controls.py` sets `CLAUDE_CONFIG_DIR` to an empty scratch
 folder and `LSE_HOST_POLICY` to the shipped policy file, so an installed `~/.claude` cannot change a verdict.
 Packages: `verify/requirements.txt`.
@@ -186,6 +197,7 @@ right one) is a human check; the controls prove the gates, not the judgement.
   | `LSE_BIB_HOME` | the project bibliography folder (Zotero close-out) |
   | `LSE_CONTACT_EMAIL` | OPT-IN. Your own address, sent in the polite User-Agent to arXiv hosts only (`arxiv.org`, `export.arxiv.org`). Empty or unset means no contact string is sent at all. The kit never ships anyone's address; consent is per service and per user |
   | `LSE_HOST_POLICY` | alternative path of the host policy file |
+  | `LSE_HOLDINGS` | alternative registry of held-claim stores for `loop/holdings.py` |
   | `LSE_FETCH_SCRATCH` | scratch folder for non-open full texts before excerpting |
   | `HK_HOST_TOML` | location of `host.toml` (tests, or a config home without `adapt/`) |
   | `CLAUDE_TELEMETRY_DIR` | redirects hook logs and deny receipts (default `<config home>/telemetry`) |
@@ -246,7 +258,7 @@ right one) is a human check; the controls prove the gates, not the judgement.
 ## 9. Declared edits relative to the origin (everything else is byte-identical)
 
 Origin = the author's config home at the release date. `reference-impl/` keeps the origin's layout and is
-rebuilt by the maintainer's refresh script from an explicit file list (98 files, plus 3 derived and 1
+rebuilt by the maintainer's refresh script from an explicit file list (107 files, plus 4 derived and 1
 overlay). Each edit below must hit its stated count or the build stops before writing. Not shipped: see
 `verify/unshipped_paths.txt`.
 
@@ -295,6 +307,15 @@ overlay). Each edit below must hit its stated count or the build stops before wr
 | R2 | all text files (8 hits) | the lab's round identifier in provenance lines becomes "a research round" (dates and lesson ids kept) |
 | R3 | all text files (11 + 7 + 1 + 0 hits) | the school's library, its guide and its subscription wording become "a university library's", "the library guide", "an institutional subscription"; a fourth rule (a bare school name becomes "the university") is kept as a guard and now hits 0, since E4g handles the one remaining mention |
 | R4 | all text files (6 + 6 hits) | the private notes-vault folder and the private textbook folder become the tokens `<NOTES_VAULT>` and `<TEXTBOOKS>` |
+| E26 | `references/writing-norms/self-consistency.md` | newly shipped (v1.3.0): the path of the origin's design record becomes a sentence saying it is not shipped and that no tool enforces the read; a sentence giving counts from an early run becomes a general one; the unshipped claim-audit file is marked; a note on origin mounting points is added; two table rows (a course folder, routing indexes) are removed |
+| E27 | `references/writing-norms/claim-reach.md` | newly shipped (v1.3.0): the borrow record is marked as not shipped; the same note is added; three table rows (the owner's vault specs and course pages, routing indexes) are removed |
+| E28 | `hooks/literature-host-policy.json`, `hooks/literature_host_guard.py` | the `cited_capture` block: the owner's site path becomes `<YOUR_SITE>/content/notes/*/index.md`, its proposal file name and session id are removed; the quoted ruling stays (v1.3.0) |
+| E29 | `hooks/notice_budget.py`, `verify/unitnorm.py`, `loop/holdings.py` | a short session-id fragment, a private run id, a work-card path, an unshipped tool path and the description of a private chat are removed or neutralised in comments and docstrings (v1.3.0) |
+| E30 | `skills/literature-search-extract/SKILL.md`, `references/feedback-loop.md`, `skills/scientific-research-guide/domains/domain-expansion-guide.md` | where the text says to run the origin's `recall.py`, it says the tool is not shipped and names what to use (v1.3.0) |
+| E31 | `hooks/_lib/shellwords.py` | a drive-folder name in a docstring example becomes `shared` (v1.3.0) |
+| E32 | `skills/literature-search-extract/loop/tests/test_holdings.py` | test data only: a research-round id, the origin's chat door names and topic wording become neutral made-up values; the same chat door name in `loop/holdings.py` (E29) follows. The screen gains a round-id pattern with its own positive and negative control (v1.3.0) |
+| E33 | `references/writing-norms/claim-reach.md` | says `honest-data-readability.md` is not shipped; drops the consumer row that names a vault spec (v1.3.0) |
+| D4 | `skills/literature-search-extract/loop/holdings.json` (DERIVED) | built from the origin registry: only the evidence-runs store is kept (the other names a private project table); the private door and its session id leave the description (v1.3.0) |
 | D1 | `skills/scientific-research-guide/domains/_routing.md` (DERIVED) | built from the origin routing manifest: the title, intro and "How Gate A uses this manifest" section are kept verbatim; a public-kit note is added; the manifest table keeps its header and holds only an HTML comment with one row template per content type; the Clusters table keeps its header and no rows; the two origin Disambiguation sections are replaced by a paragraph on when to add one; the Known keyword overlaps table keeps its header and no rows; the Maintenance section is kept with a sentence saying its examples name unshipped profiles |
 | D2 | `skills/scientific-research-guide/references/user-supplied-citations.md` (DERIVED) | the origin's citation sets are dropped: the title, a status block, the "Storage and triage rules" section and the "Maintenance" section are kept, and empty skeletons stand in for the candidates table, the duplicate groups and the inbox |
 | D3 | `skills/scientific-research-guide/evals/evals.json` (DERIVED) | keeps the five domain-free cases (ids 1, 2, 3, 5, 11); the `run` block is replaced by a note saying why, keeping date, model and method; case 11 (the negative control) stays because it checks the Step 0.5 hand-off with no profile loaded |
@@ -303,9 +324,10 @@ overlay). Each edit below must hit its stated count or the build stops before wr
 The edits are applied by the maintainer's refresh script, which rebuilds `reference-impl/` into a scratch
 folder, compares it byte-for-byte with the repo copy, and screens every shipped text file against a private
 names list with planted positives; that script, the original strings and the list are not shipped.
-Allowances in the screen: three are synthetic drive-path strings that the hook tests need as input (the guard
-test uses a made-up `X:` drive; v1.2.0 adds it); two synthetic strings in `connectors/access_policy.py` (a
-reserved-TLD probe address and the policy schema id `name@1`) are removed from that one file's text before the
-address detector runs, so a real address in it would still hit (added v1.2.0); the last is the generic Chinese field label for "thesis supervisor" as an NDLTD thesis record lists it, which appears
+Allowances in the screen: four are synthetic drive-path strings that tests need as input (the guard
+test uses a made-up `X:` drive; v1.3.0 adds one holdings test); two synthetic strings in
+`connectors/access_policy.py` (a reserved-TLD probe address and the policy schema id `name@1`) and one in the
+guard test (a URL with a user name on a reserved `.example` domain) are removed from that file's text before the
+address detector runs, so a real address in it would still hit; the last is the generic Chinese field label for "thesis supervisor" as an NDLTD thesis record lists it, which appears
 twice in the researcher-genealogy template (`output-templates.md`) and is read by the screen's school heuristic (added
 v1.1.0). It is a field label, not a person or an institution, so it stays.

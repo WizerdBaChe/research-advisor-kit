@@ -1,6 +1,6 @@
 # Third-party notices
 
-Checked on 2026-12-10 (v1.2.0; v1.1.0 on 2026-11-18; first written 2026-11-07). Everything else in this repository is the author's own work (see `LICENSE`,
+Checked on 2027-01-01 (v1.3.0; v1.2.0 on 2026-12-10; v1.1.0 on 2026-11-18; first written 2026-11-07). Everything else in this repository is the author's own work (see `LICENSE`,
 `LICENSE-DOCS`). Facts below were checked against the shipped files of `reference-impl/` and against the
 installed package metadata on the machine that produced `verify/controls_run.txt`.
 
@@ -42,6 +42,15 @@ Apache 2.0, "a page that notes otherwise is excerpt only") and `developers.cloud
 source repository is licensed CC-BY-4.0; the served pages carry no licence footer, and the terms-of-use page was
 not read, hence excerpt-only). These are facts recorded so the agent knows what it may retain; no
 content from those hosts is included in this repository.
+
+## arXiv abstracts in the support-reading calibration set (added v1.3.0)
+
+`reference-impl/skills/literature-search-extract/evals/support-calibration.json` holds 18 abstracts of arXiv
+e-prints, each with its arXiv id, title and short citation, as the passages `supportcheck.py` calibrates a
+reader on. The arXiv API terms of use (https://info.arxiv.org/help/api/tou.html, read 2027-01-01) let
+descriptive metadata, which by their definition includes title, abstract and authors, be used under CC0 1.0.
+The claims and labels in the set are the origin author's own; `support-calibration-results.json` holds the
+measured scores.
 
 ## Test fixtures
 
