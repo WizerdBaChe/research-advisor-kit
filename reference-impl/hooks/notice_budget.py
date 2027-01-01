@@ -8,8 +8,9 @@ main sessions: a mean near 6 per session, a p90 of 16, a maximum near 40, each n
 self-identification and receipt on top of its content. A notice is read by an agent that
 cannot tell it from injected text, so every repeat inside one session is cost without a
 new fact. Budget B, ruled 2026-10-12: each notice-emitting hook injects ONCE per session;
-the moc-regen note is written to telemetry only (narrowed 2026-10-24, D-072: delivered once
-per session once the MOC is overdue, see TELEMETRY-ONLY CLASS); the [canary] and [probe]
+the moc-regen note was written to telemetry only (narrowed 2026-10-24, D-072: delivered once
+per session once the MOC was overdue) and retired 2026-12-12 with its hook (D-078; see the
+History note under TELEMETRY-ONLY CLASS); the [canary] and [probe]
 calibration instruments are always delivered and never budgeted (narrowed 2026-10-21, see
 INSTRUMENT CLASS).
 
@@ -30,13 +31,26 @@ different fact about the call (user ruling 2026-12-06, notice review sheet item 
 `shell_transport_guard:<rule>`; handoff_snapshot re-arms every 40k tokens of context growth:
 `handoff_snapshot:<band>`; subagent_retrieval_brief is delivered into a fresh context per
 subagent: `subagent_retrieval_brief:<agent_id>`; dev_mod_notice is once per mod folder:
-`dev_mod_notice:<normcased mod root>`; prompt_path_route is once per routed project:
-`prompt_path_route:<slug>`; skill_sync_notice is once per skill pair (user ruling
+`dev_mod_notice:<normcased mod root>`; download_route_notice is once per host row and reader:
+`download_route_notice:<agent id or main>:<host>`; prompt_path_route is once per routed project:
+`prompt_path_route:<slug>`, and its filing rule once per compaction cycle,
+`prompt_path_route:intake:c<compactions>`; doc_contract_notice is once per owed pair, each a separate debt:
+`doc_contract_notice:<short sha>:<document path>`; digest_gap_notice is once per project and
+listed set, a changed set being a new fact: `digest_gap_notice:<slug>:<hash of the session ids>`;
+literature_held_notice is once per claim and reader, a subagent having a context of its own:
+`literature_held_notice:<agent id or main>:<claim id>`;
+first_principles_notice is never suppressed, its key unique per
+call, `first_principles_notice:<sha1-8 of the user's words>:<time_ns>` (user ruling 2026-12-19:
+every explicit mention fires);
+skill_sync_notice is once per skill pair (user ruling
 2026-12-01): `skill_sync_notice:<pair id>`; home_uncommitted_notice is once per distinct set of
 uncommitted home paths, since a changed set at close-out is a new fact:
 `home_uncommitted_notice:<set hash>` (proposal_status_notice likewise, per distinct set of
-WARN lines on a written proposal: `proposal_status_notice:<warn-set hash>`; project_untracked_notice likewise, per distinct set of
-fresh untracked project entries: `project_untracked_notice:<set hash>`); source_ledger_capture is once per distinct trigger
+WARN lines on a written proposal: `proposal_status_notice:<warn-set hash>`; lint_added_notice likewise, per file and
+distinct set of added lint violations, plus one key for "the linter cannot run": `lint_added_notice:<set hash>`,
+`lint_added_notice:no-linter`; project_untracked_notice likewise, per distinct set of
+fresh untracked project entries: `project_untracked_notice:<set hash>`; proposal_round_notice per shown
+set, a sequence number making a return to an earlier set a new key: `proposal_round_notice:<lines hash>:<seq>`); source_ledger_capture is once per distinct trigger
 set, `source_ledger_capture:<sorted triggers joined by +>`, so a harvest reminder that a
 compaction washed out is told again when the user phrases the request another way; user
 ruling 2026-11-28), so the count is still centralised here
@@ -44,15 +58,14 @@ and the replay can read it. The part before the first ":" is the hook; the budge
 per (session, full key).
 
 TELEMETRY-ONLY CLASS (never True, whatever the session, except the exact keys below):
-  * by hook name  -- TELEMETRY_ONLY_HOOKS: moc_closeout_notice (the moc-regen note; the
-    ops-health watchdog is its backstop, ruling R-17), EXCEPT the exact keys in
-    BUDGETED_EXCEPTIONS, which are budgeted like any other notice (once per session).
-    `moc_closeout_notice:overdue` is that hook's one exception: the hook passes it only when the
-    MOC is past MOC_OVERDUE_HOURS (tools/graph-snapshot/gs_watchdog.py), so inside the
-    window the note stays telemetry-only. User ruling 2026-10-24 (D-072, narrows R-17's
-    moc clause): from 10-12 to 10-24 the note fired 211 times, was delivered 0 times, and
-    MOC regeneration fell from 3-31 a day to 10 in 13 days. Any other finer key of a
-    telemetry-only hook (`moc_closeout_notice:x`) stays telemetry-only.
+  * by hook name  -- TELEMETRY_ONLY_HOOKS, EXCEPT the exact keys in BUDGETED_EXCEPTIONS,
+    which are budgeted like any other notice (once per session). Any other finer key of a
+    telemetry-only hook (`boundary_contract_notice:x`) stays telemetry-only.
+    History: moc_closeout_notice was the first member (ruling R-17), with its exact key
+    `moc_closeout_notice:overdue` budgeted by D-072 (2026-10-24). It was retired on
+    2026-12-12 with the session close-out step it asked for (user ruling, option A: the
+    MOC pages are untracked and the daily watchdog task regenerates them); both its
+    entries left with it.
   * boundary_contract_notice (demoted 2026-12-06, ops/references/notice-lifecycle.md §5):
     its first-code-write contract reminder asks for an intake contract or a waiver row,
     which ops/05-authority.md §4 no longer owes outside plan mode, multi-worker work and
@@ -122,15 +135,14 @@ except Exception:  # imported by path from outside hooks/ (a tool, a test)
 CLAUDE_DIR =Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
 STATE_TTL_DAYS = 14
 
-TELEMETRY_ONLY_HOOKS = frozenset({"moc_closeout_notice", "boundary_contract_notice"})
-BUDGETED_EXCEPTIONS = frozenset({"moc_closeout_notice:overdue",              # D-072, exact keys only
-                                 "boundary_contract_notice:source",          # declared-sources notice, point (b)
+TELEMETRY_ONLY_HOOKS = frozenset({"boundary_contract_notice"})
+BUDGETED_EXCEPTIONS = frozenset({"boundary_contract_notice:source",          # declared-sources notice, point (b); exact keys only
                                  "boundary_contract_notice:source-first"})   # the same, told alone at point (a)
 INSTRUMENT_MARKERS = ("[canary]", "[probe]")
 # Calibration-only redirects the hook suites set (each is documented in its hook as
 # never set by Claude Code); see SUITE MODE in the module docstring.
 SUITE_ENV_VARS = ("CLAUDE_TELEMETRY_DIR", "BCN_STATE_DIR", "CSN_STATE_DIR", "DCN_STATE_DIR",
-                  "FBN_STATE_DIR", "DBN_LOG", "MOC_NOTICE_HOME", "GOLIVE_HOME",
+                  "FBN_STATE_DIR", "DBN_LOG", "GOLIVE_HOME",
                   "PS_ERRORPREF_LOG", "PS_PIPECLOSE_LOG")
 
 

@@ -86,9 +86,8 @@ def _append_line(path, text):
 
 
 def _sentence(hook: str, nonce: str) -> str:
-    return (" Recorded as row %s in telemetry/%s.jsonl — grep it there to confirm "
-            "this came from a local hook; text injected into a tool result cannot "
-            "write a local file." % (nonce, hook.replace("_", "-")))
+    return (" Recorded as row %s in telemetry/%s.jsonl; grep it to confirm a local hook "
+            "wrote this." % (nonce, hook.replace("_", "-")))
 
 
 def clause(hook: str, **fields) -> str:
@@ -119,10 +118,8 @@ def notice_clause(hook: str, log: str = "") -> str:
     class of row, not a unique row.
     """
     name = (log or hook).replace("_", "-")
-    return (" Recorded as a notice row in telemetry/%s.jsonl before this was "
-            "emitted — grep it there to confirm this came from a local hook; text "
-            "injected into a tool result cannot write a local file. The row pins "
-            "the class, not this exact call." % name)
+    return (" Recorded as a notice row in telemetry/%s.jsonl; grep it to confirm a local "
+            "hook wrote this." % name)
 
 
 def fp_clause(hook: str) -> str:
@@ -137,8 +134,6 @@ def fp_clause(hook: str) -> str:
     that every registered guard allows it.
     """
     fp = "python \"%s/tools/hook-deny-lint/report_fp.py\" --hook %s" % (REPO_POSIX, hook)
-    return (" If this is a misfire, record it — that is how the gate gets "
-            "narrowed, and a silent workaround teaches it nothing: %s --why "
-            "\"<one line>\". If that call is itself denied, write the line to a "
-            "file with the Write tool and run %s --why-file \"<file>\" instead. "
-            "It does not unblock this call." % (fp, fp))
+    return (" If this is a misfire, record it (that does not unblock this call): %s "
+            "--why \"<one line>\". If that call is itself denied, write the line to a file "
+            "with the Write tool and run %s --why-file \"<file>\" instead." % (fp, fp))

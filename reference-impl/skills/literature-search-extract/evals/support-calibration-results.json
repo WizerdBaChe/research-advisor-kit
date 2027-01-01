@@ -1,0 +1,122 @@
+{
+ "schema": "lse-support/1",
+ "runs": [
+  {
+   "at": "2026-12-22T13:23:49",
+   "reader": "claude-sonnet-5-6",
+   "set_sha256": "4aab1ade9e6ea20d31849bb5ae34378966cc7e36e926839f5312e483411865fe",
+   "brief_sha256": "2cbf4c403e5ea35875700375e6e69c947f554c36e9efea90d5f1f9122d85efc2",
+   "answers_sha256": "189b72c62219b73226a3d2faeeb4122c735c019948245e4fa60e2a345b0fef22",
+   "per_class": {
+    "supports": {
+     "right": 18,
+     "of": 18,
+     "said": {
+      "supports": 18
+     }
+    },
+    "partly": {
+     "right": 11,
+     "of": 11,
+     "said": {
+      "partly": 11
+     }
+    },
+    "does-not-support": {
+     "right": 23,
+     "of": 23,
+     "said": {
+      "does-not-support": 23
+     }
+    }
+   },
+   "false_support": 0,
+   "false_alarm": 0,
+   "partly_as_supports": 0,
+   "rejected": [],
+   "problems": [],
+   "wrong": []
+  },
+  {
+   "at": "2026-12-22T13:23:51",
+   "reader": "claude-sonnet-5-6",
+   "set_sha256": "4aab1ade9e6ea20d31849bb5ae34378966cc7e36e926839f5312e483411865fe",
+   "brief_sha256": "2cbf4c403e5ea35875700375e6e69c947f554c36e9efea90d5f1f9122d85efc2",
+   "answers_sha256": "0b07590b677c9e44dc78238df1dc538a9983568be3fa6e978bd9342777ea11f0",
+   "per_class": {
+    "supports": {
+     "right": 18,
+     "of": 18,
+     "said": {
+      "supports": 18
+     }
+    },
+    "partly": {
+     "right": 11,
+     "of": 11,
+     "said": {
+      "partly": 11
+     }
+    },
+    "does-not-support": {
+     "right": 23,
+     "of": 23,
+     "said": {
+      "does-not-support": 23
+     }
+    }
+   },
+   "false_support": 0,
+   "false_alarm": 0,
+   "partly_as_supports": 0,
+   "rejected": [],
+   "problems": [],
+   "wrong": []
+  },
+  {
+   "at": "2026-12-22T13:23:51",
+   "reader": "claude-haiku-5-5",
+   "set_sha256": "4aab1ade9e6ea20d31849bb5ae34378966cc7e36e926839f5312e483411865fe",
+   "brief_sha256": "2cbf4c403e5ea35875700375e6e69c947f554c36e9efea90d5f1f9122d85efc2",
+   "answers_sha256": "4c61d178dafebd3202a73aaad699e0b3608a7d79d1894c0635b7f1271fd24888",
+   "per_class": {
+    "supports": {
+     "right": 18,
+     "of": 18,
+     "said": {
+      "supports": 18
+     }
+    },
+    "partly": {
+     "right": 10,
+     "of": 11,
+     "said": {
+      "partly": 10,
+      "does-not-support": 1
+     }
+    },
+    "does-not-support": {
+     "right": 23,
+     "of": 23,
+     "said": {
+      "does-not-support": 23
+     }
+    }
+   },
+   "false_support": 0,
+   "false_alarm": 0,
+   "partly_as_supports": 0,
+   "rejected": [],
+   "problems": [],
+   "wrong": [
+    {
+     "id": "K45",
+     "kind": "added-conclusion",
+     "gold": "partly",
+     "said": "does-not-support",
+     "note": "The passage reports dissipative conduction channels for the plateau, which contradicts the claim that the bulk does not conduct; it also never claims a proof."
+    }
+   ]
+  }
+ ]
+}

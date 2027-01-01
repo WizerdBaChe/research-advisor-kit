@@ -1,7 +1,8 @@
 # Verification gate — proving the deliverable against the documents
 
 Companion to SKILL.md P4→P5. This is the step between "extraction is written"
-and "deliverable ships". Tool: `../verify/citecheck.py`.
+and "deliverable ships". Tools: `../verify/citecheck.py` (what a script can settle), then
+`../verify/supportcheck.py` (the reading that a script cannot do).
 
 Everything the skill did before this file was **self-report**: the same model
 that might fabricate a citation also decided whether the citation was
@@ -12,7 +13,7 @@ fabricated. That is not a check — it is the same judgement twice.
 | # | Failure | Visible to a reader? | Caught by | Evidence it is real |
 |---|---|---|---|---|
 | F1 | Invented identifier — DOI/arXiv/page that does not exist | only if they click | identifier resolution (already in P2) | Tow Center/CJR 2025: across 1,600 queries, 8 AI search products cited wrongly >60% of the time; Gemini and Grok 3 returned more fabricated than correct links |
-| F2 | **Real source, cited for something it does not say** | **no** | support-span check (this gate) | ALCE (arXiv:2305.14627): on ELI5 even the best systems "lack complete citation support 50% of the time" |
+| F2 | **Real source, cited for something it does not say** | **no** | support-span check, then the support reading (this gate) | ALCE (arXiv:2305.14627): on ELI5 even the best systems "lack complete citation support 50% of the time" |
 | F3 | Real source, real support, but the number lost its conditions | only to a specialist | P4 exactness rule + locator | SKILL.md failure mode #4 |
 
 **F2 is the one to build for.** It survives every check the skill had, it is
@@ -34,9 +35,8 @@ span it relies on:
 
 That converts "trust me, it says so" into a falsifiable statement. A
 reconstructed-from-memory quote fails immediately, with no model in the loop.
-The residual judgement — does this real span actually entail this claim — stays
-human, but the ledger prints claim and span side by side, so it takes seconds
-instead of a re-read.
+The residual judgement — does this real passage actually carry this claim — is a
+reading, and it has its own step: «The support reading» below.
 
 ## The evidence ledger
 
@@ -93,19 +93,22 @@ Two rules about the ledger itself, both learned the hard way elsewhere:
 
 | check | FAIL (determinable, closed) | WARN (forwarded, with its promotion trigger) |
 |---|---|---|
-| `identifier` | resolves nowhere (Crossref, then DataCite on a clean Crossref 404 only, arXiv (also for a `10.48550/arXiv.*` DOI), PubMed, then Semantic Scholar by DOI and by `expect_title`); the message names DataCite's status or "not queried" | **doi-not-yet-active**: Crossref/doi.org 404 but Semantic Scholar carries the same title with the same DOI string (the library guide p24: a real IEEE OA article showed DOI NOT FOUND). Promotion: the confirmed record is older than one year, or the DOI strings differ → FAIL |
+| `identifier` | resolves nowhere (Crossref, then DataCite on a clean Crossref 404 only, arXiv (also for a `10.48550/arXiv.*` DOI), PubMed, then Semantic Scholar by DOI and by `expect_title`); the message names DataCite's status or "not queried"; an arXiv API that gives no answer sends the id to DataCite · a registry that gave no answer (0, 403, 429, 5xx, or a page that is no record) is said as "not confirmed, and not shown to be wrong: re-run", never as "does not resolve" · a source no registry holds whose id is not one of the four admitted forms below, or whose stored text does not hold the span or fails `provenance` or `access_route` · a DOI, arXiv or PubMed id written inside another form (a link) · a text READ on a page of a publisher, an index or a patent site (`literature-host-policy.json`), whatever the row calls it: cite the paper's or patent's own id | **no registry**, four forms only: a patent number, a standard's designation as its body writes it (`IEC 61754-7-1:2014`, `ITU-T G.652`; a body not in the list is cited by address), the address the stored text was read at or handed over with (`url:https://…`, equal to the manifest's), `unresolved:…` with such an address in the manifest. The stored text is the evidence; author, title, year, venue and retraction are unchecked, so open the source once, and cite the DOI if it is a paper: a publisher that is on no list of ours passes here too, and whether the number is the stored text's own is not compared. Its row stays in the ledger, no side file is needed · **doi-not-yet-active**: Crossref/doi.org 404 but Semantic Scholar carries the same title with the same DOI string (the library guide p24: a real IEEE OA article showed DOI NOT FOUND). Promotion: the confirmed record is older than one year, or the DOI strings differ → FAIL |
 | `metadata` | first surname absent · year off by >1 · `expect_title` is not the resolved title · an `expect_authors` surname absent · `expect_venue` shares **zero** tokens with the resolved venue | venue overlap partial (`Nano Lett.` vs `Nano Letters`) · a `[full]` numeric row with no `expect_title`/`expect_authors` (FAIL from 2026-09-12) |
 | `retraction` | the cited work carries a Crossref `updated-by` entry of type retraction and the row does not say `cite_as_retracted` | correction / erratum / expression of concern (quote the corrected value); `cite_as_retracted: true` rows; a DataCite-resolved work (no notices there: check the landing page) |
 | `support` | `support_span` absent from the stored text · no span on a text-bearing row · text not found | no `source_text` stored · `[secondary]` rows · licensed text still `pending-excerpt` (run `fetchsrc.py excerpt`) |
-| `numeric` | a number in the claim appears **nowhere in the retrieved text** (the citation year in `cite_as` is exempt; `1,000` = `1000` = `1e3`) | the number is in the text but outside the span (extend the span) · the row is `derived` / carries a `[synthesis]`-class marker |
+| `numeric` | a number in the claim appears **nowhere in the retrieved text** (the citation year in `cite_as` is exempt; `1,000` = `1000` = `1e3`) | the number is in the text but outside the span (extend the span) · a power (`g^-1`) whose base the text shows in no spelling the gate knows (`per gram`; the same base with another power is a FAIL) · the row is `derived` / carries a `[synthesis]`-class marker |
+| `unit` | the span carries the claim's number with another unit of the same dimension (`200 nm` against `200 um`, `5 V` against `5 mV`, `dB/cm` against `dB/m`, `V·mm` against `V·cm`; closed vocabulary in `../verify/unitnorm.py`) | the same outside the span · a pair with an innocent reading: a glyph a text layer is known to lose (`um` printed as `pm`), `dB` against `dBm`, a step in K against °C, a "per length" on one side only, two quantities that share the number (the claim or the rest of the text carries both pairs) · a `derived` row |
+| `text_identity` | — | the first 5,000 characters of the stored text print neither the cited title nor the identifier, and the manifest entry does not carry it: an excerpt that starts late, a page about the paper, or another paper that cites it. Look at the text once. A `pages:` row is asked through page 1 of its PDF. Not asked: `[secondary]` rows, sources with no title given or no DOI / arXiv id, textbook pages, a PDF whose page 1 has no text |
 | `provenance` | no manifest entry for the text · sha256 differs from the manifest (edited after retrieval) · manifest says `hand_to_user` but a text exists · `user_provided` in **Mode 2** | `user_provided` in Mode 1 (source list prints `[user-provided passage]`) · the bytes differ from the manifest **only** in line endings — a pre-2026-09-12 `fetchsrc` on Windows hashed LF and wrote CRLF, so the content is intact. It clears only by writing the file again FROM THE RETRIEVAL — a fresh fetch, or `fetchsrc.py excerpt --redo` while the retained scratch copy still exists. Editing the stored bytes in place to silence it is the one change this check cannot tell from tampering, so an old run keeps its WARNs until someone re-derives it from upstream · no manifest at all on a legacy run (FAIL from 2026-09-12) |
 | `access_route` | route not in the vocabulary · `hand_to_user` with a text-bearing tag · the host policy refuses that surface on that host (`browser_user` on IEEE Xplore) · row and manifest disagree | no route on a legacy run (FAIL from 2026-09-12) |
 | `preprint` | — | an arXiv row whose Semantic Scholar record carries a publisher DOI: cite the published version (rubric §2) |
-| `locator` / `access_tag` | no locator · tag not in the vocabulary | `[full]` with a tiny stored text (unless it is an excerpt) |
+| `locator` / `access_tag` / `row` | no locator · tag not in the vocabulary · `row`: a field of a type the gate cannot read | `[full]` with a tiny stored text (unless it is an excerpt) |
 
-**Never ruled on:** whether an existing span actually entails the claim. The
-gate says nothing it cannot demonstrate — a check that guesses is worse than no
-check, because its silence gets trusted.
+**Never ruled on by `citecheck.py`:** whether an existing span actually entails the
+claim. The gate says nothing it cannot demonstrate — a check that guesses is worse than
+no check, because its silence gets trusted. A row with no FAIL is therefore a row whose
+quote exists, not a row that is supported.
 
 **Two named limits inside what it does rule on.** Both fail towards a miss, never
 towards a false alarm, and both are pinned by a `--selftest` case so they stay
@@ -115,7 +118,8 @@ refutable instead of turning into folklore:
   follows it, and "unit-like" is a heuristic — any word of ≤4 letters, minus a closed
   list of connectives and citation words. So a short word that is not a unit still
   passes as one (`Table 2 to 4 list`), and, the other way, the unit spellings that sit
-  on that list (`2 in`) go unchecked. Multi-digit values are never gated this way.
+  on that list (`2 in`) go unchecked. Multi-digit values are never gated this way. The
+  exponent of a unit (`cm^-3`) is not read as a value; the one of a law (`d^-4`) is.
   review-when and the replacement instruction live beside the rule in `citecheck.py`:
   swap in a real unit vocabulary — do not grow the list.
 - `support` compares through the one normal form in `verify/spannorm.py`, which folds
@@ -125,9 +129,10 @@ refutable instead of turning into folklore:
   scientific text is unaffected; the trigger is a run whose sources are in a conjoining
   script.
 
-Calibration is two-sided and shipped: `citecheck.py --selftest` runs **105 cases, 53
-must-pass / 52 must-fail** (measured 2026-11-07 after the blank-span, unreadable-row,
-empty-ledger and missing-run.json cases; 81 cases on 2026-09-12 after the line-ending,
+Calibration is two-sided and shipped: `citecheck.py --selftest` runs **217 cases, 108
+must-pass / 109 must-fail** (measured 2027-01-01; 215 on 2026-12-22 after the no-answer, no-registry and number-reading cases;
+105 on 2026-11-07 after the blank-span, unreadable-row, empty-ledger and missing-run.json
+cases; 81 cases on 2026-09-12 after the line-ending,
 normalizer and range/list rounds. Without PyMuPDF the page-pointer cases are SKIPPED and the
 tally line says so; `--selftest` and `--selftest --offline` both green, 0 broken — the
 count is what the run prints, not a number kept by hand). v1's 11 cases are kept unchanged; the v2 cases cover
@@ -149,6 +154,79 @@ wrote `um`, an added hedge — must fail). It does not guess intent.
 
 **Retraction sweep over a whole bibliography:** `citecheck.py --retraction-sweep
 <file>` (rubric §3b) — any file with DOIs in it, 1 request/s, one back-off on 429/503.
+
+## The support reading (`supportcheck.py`)
+
+Run it after `citecheck.py` is clean, on every run past `quick`, and on a `quick` run
+whose number somebody will act on. `loop/runs.py check` V10 reminds and forwards; it
+never fails a run.
+
+```powershell
+# run `fetchsrc.py excerpt` first if it is owed: it rewrites the stored text, and that makes a reading stale
+python ../verify/supportcheck.py packet <run> --out <scratch dir>
+# a fresh subagent (haiku or sonnet) that wrote none of the claims reads <dir>/packet/packet.md
+# and writes answers.jsonl beside it; its prompt names that one file and nothing else
+python ../verify/supportcheck.py collect <scratch dir> --reader <model id>   # writes <run>/support.json;
+# refuses a reader whose accuracy is not on file for this brief and this set: `calibrate`, `score --record` first
+python ../verify/supportcheck.py report <run>   # exit 0 supported, the rest declared; 1 a finding to act on; 2 a file is broken;
+#   3 no verdict: rows still owed one, or nothing but declared rows, or no row. `collect` exits the same way
+python ../loop/runs.py register <run>        # puts the counts, with their date, on the run's card
+```
+
+| Verdict | Meaning | What the writer does |
+|---|---|---|
+| `supports` | the passage alone states the claim | nothing; on an `[abstract]` row it still speaks for the abstract only |
+| `partly` | one part is not in the passage, nothing is contradicted | cut that part, or cite the passage that carries it in its own row |
+| `does-not-support` | a part is contradicted, or the main statement is absent | correct the claim from the source, move the span, or drop the claim |
+| `not-checked` | nobody can rule from the text; the reason is printed | no text: hand to the user. A computed value: redo the step. Never written as supported |
+| `stale` / `unread` | the claim, span or text changed since the reading / a readable row has no reading that counts | a new packet of those rows (`--rows`) |
+
+A text that is missing, gone or unreadable NOW supports nothing, whatever a reading said before:
+such a row is `not-checked` and is named by `report` and V10, read before or not, until the text
+is there or the row is tagged `[secondary]`; a computed row is listed, not owed. An earlier `partly` or `does-not-support` stays.
+
+One rule is behind every state: **only `supports` has to be proved** (text readable now, read on
+this very claim, span and text, controls passed, quote in the passage); whatever else a passed
+reader says lowers the row, in the order supports > passage-unreadable > partly >
+does-not-support. `--selftest` checks it on every pair of readings against eleven states of a row, and every single reading
+beside a supported row.
+
+- **The verdict is about the cited passage, not the paper.** A true claim with its span in
+  the wrong place reads as `partly` or `does-not-support`, and the repair is the span.
+- **The writer's own remark is not part of the claim.** "Not measured", "no method given"
+  or "shown only in a figure" can hardly be carried by a passage and comes back as
+  `partly`; keep it in the notes of the deliverable, outside `claim`.
+- **Do not argue a verdict up.** Read the passage at the locator, then change the row and
+  have the changed row read. A second reading of the same row can only lower it, and an
+  undone edit brings the old reading back: `support.json` drops none.
+- **The program settles what needs no reader:** a row without readable text, or whose value
+  is computed (`derived`, a `[computed]`-class marker), is `not-checked` and is never shown
+  to one. A `supports` whose quote is not in the passage does not count; neither does a reader
+  that crosses supported and unsupported on one of the hidden items with a known answer, or
+  gets less than half of either kind right. Their rows stay `unread`.
+
+**Measured 2026-12-22** (one packet per reader; `../evals/support-calibration-results.json`):
+
+| Reader | 18 known-supported | 11 known-partly | 23 known-unsupported |
+|---|---|---|---|
+| `claude-sonnet-5-6`, two readers | 18, 18 | 11, 11 | 23, 23 |
+| `claude-haiku-5-5`, one reader | 18 | 10 | 23 |
+
+The set is built from abstracts and its errors are clean, so these figures are a ceiling.
+On 26 replayed real cases (13 spans that had passed the verbatim check and that an
+independent audit ruled unsupported; 13 true statements of the same records, 3 named by the
+audit and 10 written by the author of the set) Sonnet got
+13 of 13 true and 10 of 13 unsupported right and took two unsupported ones as supported;
+Haiku got 12 and 11 right and took none as supported. Both misses were one word with two
+meanings ("photonic wire bond" read as an adhesive bond). For a claim somebody will
+act on, use one reader of each model: the lower verdict stands. Limits: hidden items are
+photonics and materials abstracts and look like it, so they catch a careless or a one-answer
+reader, not one that tries to spot them; a reader sees about 700 characters on each side of
+the span, not the whole paper; a span that occurs more than once is shown at up to three
+places, and any one of them may carry the claim.
+
+review-when: a reader model or the brief changes (`calibrate`, then `score --record`); a
+reading is found wrong in use (add the case to a set, after the fact is settled).
 
 ## When to run it
 
@@ -211,7 +289,11 @@ order of what is usually true:
    (no entry, edited after fetch, or refused host). Re-fetch through the instrument;
    if the host is banned, the route is hand-to-user and the user's passage enters as
    `user_provided`, never as a fetched text.
-10. **Access-route refused by the policy** → the fetch was made through a surface the
+10. **Unit FAIL** → read the value at the locator. The source's unit wins; if the row
+    converted it, say so (`derived: true`) and show the conversion.
+11. **`partly` / `does-not-support` from the support reading** → the table in «The support
+    reading». These are not FAILs: they are forwarded, and the writer settles each one.
+12. **Access-route refused by the policy** → the fetch was made through a surface the
     host does not grant. The text cannot be used; the row becomes a `gaps` entry and
     the incident is a rule breach to report, not a technicality to relabel.
 

@@ -30,7 +30,8 @@ findable and citable.
 
 Usage:
     python textbook_index.py --build [--root <TEXTBOOKS>] [--only <substring>]
-    python textbook_index.py --search <terms...>       titles, TOC entries, glossary terms
+    python textbook_index.py --search <terms...>       titles, TOC entries, glossary terms (every word in one entry;
+                                                       a miss says what was read and which word is absent)
     python textbook_index.py --locate <book-substr> --printed <n>    printed page -> PDF page
     python textbook_index.py --export <book-substr> [--raw]   chapter Markdown files (cleaned unless --raw)
     python textbook_index.py --check-toc [<book-substr>]      TOC entry -> page text check (HIT / NEAR / MISS)
@@ -641,26 +642,32 @@ def _norm(s: str) -> str:
 def search(root: Path, terms: list[str], limit: int = 40) -> int:
     lib = _load_lib(root)
     q = [_norm(t) for t in terms]
-    hits = []
+    hits, texts = [], []   # texts: every entry compared, for the no-match report
     for b in lib["books"]:
         det = json.loads(Path(b["path"]).with_name(b["id"] + ".index.json").read_text(encoding="utf-8"))
         off = b["calibration"].get("offset")
         name = b["id"][:60]
         blob = _norm(" ".join(filter(None, [b["id"], b["identity"].get("title") or "", b["identity"].get("authors") or ""])))
+        texts.append(blob)
         if all(t in blob for t in q):
             hits.append((3, name, "BOOK", "", ""))
         for e in det["toc"]:
-            if all(t in _norm(e["title"]) for t in q):
+            texts.append(_norm(e["title"]))
+            if all(t in texts[-1] for t in q):
                 hits.append((2, name, f"TOC L{e['level']}", e["title"][:70], f"pdf {e['pdf_page']} / printed {e.get('printed_page')}"))
         for term, pages in det["glossary"].get("terms", {}).items():
-            if all(t in _norm(term) for t in q):
+            texts.append(_norm(term))
+            if all(t in texts[-1] for t in q):
                 pp = pages[:8]
                 pdfp = [pdf_of(b["calibration"], p) for p in pp] if off is not None else []
                 hits.append((1, name, "INDEX", term[:70], f"printed {pp} / pdf {pdfp}"))
         fj = Path(b["path"]).with_name(Path(b["path"]).stem + ".figures") / "figures.json"
         if fj.exists():
             for f in json.loads(fj.read_text(encoding="utf-8"))["figures"]:
-                if f["caption"] and all(t in _norm(f["caption"]) for t in q):
+                if not f["caption"]:
+                    continue
+                texts.append(_norm(f["caption"]))
+                if all(t in texts[-1] for t in q):
                     hits.append((1, name, "FIGURE", f["caption"][:70],
                                  f"pdf {f['pdf_page']} / printed {f['printed_page']}  {f['file']}"))
     hits.sort(key=lambda h: (-h[0], h[1]))
@@ -668,7 +675,24 @@ def search(root: Path, terms: list[str], limit: int = 40) -> int:
         print(f"{kind:7s} {name:60s} {what:70s} {where}")
     if len(hits) > limit:
         print(f"... {len(hits) - limit} more")
+    if not hits:
+        _report_no_match(terms, texts, len(lib["books"]))
     return 0 if hits else 1
+
+
+def _report_no_match(terms: list[str], texts: list[str], n_books: int) -> None:
+    """Say what was read and which word emptied the search: silence reads as a broken command."""
+    print(f"no match for {' '.join(terms)!r} in {n_books} book(s), {len(texts)} entries "
+          "(book titles and authors, contents, index terms, figure captions; not the page text).")
+    if not texts:
+        return
+    words = list(dict.fromkeys(w for t in terms for w in _norm(t).split()))
+    if len(words) > 1:
+        print("One entry has to carry every word. Entries that carry each word alone: "
+              + ", ".join(f"{w} {sum(w in x for x in texts)}" for w in words))
+    if any(len(t.split()) > 1 for t in terms):
+        print("A quoted phrase is matched as written; give the words without quotes to match them in any order.")
+    print("Page text: local_find.py. An empty result here never means the textbooks do not cover it.")
 
 
 def locate(root: Path, book_sub: str, printed: int) -> int:
@@ -1178,6 +1202,39 @@ def selftest(root: Path) -> int:
             print("FAIL toc sidecar control: entry without a page was accepted"); ok = False
         except ValueError:
             print("  toc sidecar negative control refused an entry without a page")
+    # 5b. search: a miss says what was read and which word is absent; a hit prints no such line
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+
+    def _search_out(lib_root, *terms):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = search(lib_root, list(terms))
+        return rc, buf.getvalue()
+
+    with tempfile.TemporaryDirectory() as td:
+        lib_root = Path(td)
+        (lib_root / "library.json").write_text(json.dumps({"books": [
+            {"id": "Optics", "path": str(lib_root / "Optics.pdf"), "identity": {}, "calibration": {}}]}), encoding="utf-8")
+        (lib_root / "Optics.index.json").write_text(json.dumps({
+            "toc": [{"level": 1, "title": "Mode field", "pdf_page": 3}],
+            "glossary": {"terms": {"beam diameter": [7], "field diameter": [9]}}}), encoding="utf-8")
+        hit, miss = _search_out(lib_root, "Mode", "field"), _search_out(lib_root, "field", "diameter", "zebra")
+        quoted, single = _search_out(lib_root, "diameter field"), _search_out(lib_root, "zebra")
+        (lib_root / "library.json").write_text(json.dumps({"books": []}), encoding="utf-8")
+        empty = _search_out(lib_root, "field")
+    checks = {
+        "a hit is unchanged": hit[0] == 0 and "TOC L1" in hit[1] and "no match" not in hit[1],
+        "a miss names what was read": miss[0] == 1 and "in 1 book(s), 4 entries" in miss[1],
+        "a miss counts each word": "field 2, diameter 2, zebra 0" in miss[1],
+        "a quoted phrase is explained": quoted[0] == 1 and "matched as written" in quoted[1],
+        "a single word has no per-word line": single[0] == 1 and "no match" in single[1] and "each word" not in single[1],
+        "an empty library says 0 entries": empty[0] == 1 and "in 0 book(s), 0 entries" in empty[1],
+    }
+    for label, passed in checks.items():
+        print(f"  search control: {label}: {'ok' if passed else 'FAIL'}")
+    if not all(checks.values()):
+        print("FAIL search no-match control"); ok = False
     # 6. export cleanup: running head + page number removed, body kept, lower-case
     # hyphen break joined, upper-case compound kept
     # body lines differ in WORDS from page to page, as in a book (a body line that

@@ -152,6 +152,24 @@ def norm_with_map(text: str) -> tuple[str, list[int]]:
     return s, idx[:len(s)]
 
 
+# in this order: the sign and the spaces, then mu, then the braces that may hold it, then the gap between mu and its unit
+_TEX = tuple((re.compile(p), r) for p, r in (
+    (r"\$\s?\.\s?\$", "\u00b7"), (r"\\+pm(?![A-Za-z])", "\u00b1"), (r"\\+times(?![A-Za-z])", "\u00d7"), (r"\\+(?:sim|approx|leq?|geq?|q?quad)(?![A-Za-z])", " "),
+    (r"\\+[,;:!]|\$|~(?=[\s$]*\\)", " "), (r"\\+(?:up)?mu(?![A-Za-z])(?:\{\})?", "\u03bc"),
+    (r"\\+(?:mathrm|mathit|text|textrm|rm)\s*\{\s*([^{}\\]{1,12}?)\s*\}", r"\1"), (r"\u03bc[\s~]+(?=[msWAVFJLgN](?![A-Za-z]))", "\u03bc")))
+
+
+@functools.lru_cache(maxsize=64)
+def for_numbers(text: str) -> str:
+    """The text as numbers and units are read from it (citecheck.numbers_in and unitnorm.pairs, one rule for both): NFKC, JSON's
+    own escapes decoded ("5 \\u03bcm" kept with its backslash by a stored API answer is 5 \u03bcm), "+/-" as one sign, a unit
+    set in LaTeX as the unit ("3 \\mu ~\\mathrm{m}" is 3 \u03bcm; an index's abstract keeps the markup)."""
+    s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), text or "")
+    for tex, sign in _TEX:
+        s = tex.sub(sign, s)
+    return re.sub(r"\+\s?/\s?[-\u2212]", "\u00b1", unicodedata.normalize("NFKC", s))
+
+
 @functools.lru_cache(maxsize=64)
 def norm(text: str) -> str:
     """The normal form. Cached: a citecheck run normalizes the same handful of source texts once

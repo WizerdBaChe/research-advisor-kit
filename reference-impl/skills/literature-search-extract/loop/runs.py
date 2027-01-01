@@ -15,7 +15,7 @@ lifecycle, §3.11 forcing functions, §6.3 LSEL-04). Invariants are cited as INV
                                                         if the central bibliography lacks this run's sources (BB12);
                                                         --export-bib re-runs `inbox.py bib --ris` at once (network, slow)
   python runs.py find <terms...>                        NFKC+casefold search over question / keys / claims / domain
-  python runs.py check <run_dir> [--json]               V1-V9 (severity by consumer); exit 2 on any FAIL
+  python runs.py check <run_dir> [--json]               V1-V10 (severity by consumer); exit 2 on any FAIL
   python runs.py check --registry                       consumers/registry.json rows, status transitions, bridge freshness
   python runs.py adopt <unfiled_run_dir>                move an unfiled run into the home and index it (filed -> true)
   python runs.py affected <key-or-identifier> [--scan-srg] [--scan-papersurvey] [--json]
@@ -41,6 +41,11 @@ Added 2026-09-11 (a university library's guide round; design references/lse-acce
                 (licensed full text still in scratch, nothing derived); an entry whose route the manifest
                 recorded as hand_to_user has no text under its name. FAIL for runs created on/after
                 LEGACY_CUTOFF, WARN before (runs from before the instrument existed cannot carry it).
+Added 2026-12-22 (backlog C3):
+  V10 support — somebody other than the writer read each claim against its passage (`verify/supportcheck.py`,
+                support.json). Always WARN: a reading is not a script's verdict, it is forwarded (does-not-support,
+                partly, stale, unread, nobody can rule on it now). With no support.json, only a run past `quick` created from SUPPORT_CUTOFF on is
+                reminded: one reader costs a whole dispatch, too much for a single looked-up number.
 Never deletes: rollback of anything here is `git`/the folder, never this tool.
 """
 from __future__ import annotations
@@ -104,6 +109,7 @@ FM_KEYS = ("xi:", "what:", "tags:", "aliases:", "date:", "status:", "kind: liter
 # V9: runs created on/after this date were made with fetchsrc.py available, so a missing manifest or
 # access_route is an omission, not an anachronism. Same constant as verify/citecheck.py LEGACY_CUTOFF.
 LEGACY_CUTOFF = "2026-09-12"
+SUPPORT_CUTOFF = "2026-12-23"   # V10: runs created on/after this date were made with supportcheck.py available
 ROUTES = ("script", "webfetch", "browser_headless", "browser_user", "local_pdf", "user_provided", "hand_to_user")
 TEXT_LEVELS = ("full", "partial", "abstract")
 STOP = {"the", "and", "for", "with", "from", "that", "this", "what", "does", "are", "is", "of", "in",
@@ -277,8 +283,28 @@ def cmd_init(a) -> int:
     return 0
 
 
+def left_open(h: Path, days: int = 7) -> list[str]:
+    """Runs nobody closed: never registered, so `find` and the index do not know them (15 stood so for three months)."""
+    out, limit = [], (dt.date.today() - dt.timedelta(days=days)).isoformat()
+    for p in sorted(h.glob("*/run.json")):
+        try:
+            r = read_json(p)["run"]
+            if r["state"] == "open" and str(r["created"])[:10] < limit:
+                out.append(p.parent.name)
+        except (ValueError, OSError, KeyError, TypeError):       # ValueError: bad JSON, or bytes that are no UTF-8
+            out.append(f"{p.parent.name} (run.json unreadable)")
+    return out
+
+
+def say_left_open(h: Path) -> None:
+    if names := left_open(h):
+        print(f"NOTE {len(names)} run(s) open for more than 7 days, unknown to `find` until `runs.py register` (or state `aborted`): "
+              + ", ".join(names), file=sys.stderr)
+
+
 def cmd_open(a) -> int:
     h = home()
+    say_left_open(h)
     filed = home_available(h) and (h / "index.json").exists()
     base = h if filed else _UNFILED()
     base.mkdir(parents=True, exist_ok=True)
@@ -376,6 +402,32 @@ def wikilink_for(related: str) -> str:
     return f"[[{target}|{related}]]"
 
 
+def _supportcheck():
+    """verify/supportcheck.py, loaded only when a run's support state is asked for."""
+    sys.path.insert(0, str(SKILL_DIR / "verify"))
+    try:
+        import supportcheck  # noqa: PLC0415
+        return supportcheck
+    finally:
+        sys.path.remove(str(SKILL_DIR / "verify"))
+
+
+def support_lines(run_dir: Path) -> list[str]:
+    """The card's line about the support reading; empty when nobody read this run. It never raises: `register`,
+    `adopt` and `reflux` write the card after they have changed other records, so a crash here leaves them half done."""
+    if not (Path(run_dir) / "support.json").exists():
+        return []
+    try:
+        s = _supportcheck().survey(Path(run_dir))
+    except Exception as e:                                  # noqa: BLE001
+        return [f"支撐審查：support.json 或帳本讀不出來（{type(e).__name__}），這份紀錄等於沒有審過。", ""]
+    n = {k: len(v) for k, v in s["by"].items()}
+    on_abstract = f"（其中 {s['abstract_only']} 列只看得到摘要）" if s["abstract_only"] else ""
+    tail = "".join(f" · {zh} {len(s[k])}" for k, zh in (("stale", "已過期"), ("unread", "未讀")) if s[k])
+    return [f"支撐審查 (support.json)：支撐 {n['supports']}{on_abstract} · 部分 {n['partly']} · 不支撐 {n['does-not-support']}"
+            f" · 未查 {n['not-checked']}{tail}。判的是引用段落，不是整篇論文；{now_iso()[:10]} 的狀態，最新的用 `supportcheck.py report` 看。", ""]
+
+
 def record_md(run: dict, run_dir: Path) -> str:
     r, q = run["run"], run["request"]["question"]
     res, led = run["result"], run["ledger"]
@@ -423,6 +475,7 @@ def record_md(run: dict, run_dir: Path) -> str:
     body += ["", "## search_trail", ""] + [f"- {t}" for t in res.get("search_trail") or []]
     body += ["", "## 證據帳本 (ledger)", "",
              f"`ledger.jsonl` {led.get('rows', 0)} 列 · {verified} · 原文在 `sources/`（不外流，INV-10）", ""]
+    body += support_lines(run_dir)
     body += ["## 閉路 (loop)", ""] + footer_lines(run) + [""]
     return "\n".join(fm + body)
 
@@ -675,8 +728,8 @@ def check_run(run_dir: Path) -> list[tuple[str, str, str]]:
             out.append(("FAIL", "V2", "ledger.jsonl has a malformed line"))
         if not (run_dir / "citecheck.json").exists():
             out.append(("FAIL", "V2", f"{len(rows)} ledger row(s) but no citecheck.json — the gate never ran (INV-1)"))
-        elif not run["ledger"].get("citecheck"):
-            out.append(("FAIL", "V2", "citecheck.json exists but run.json ledger.citecheck is null — re-run register"))
+        elif not isinstance(run["ledger"].get("citecheck"), dict):
+            out.append(("FAIL", "V2", "citecheck.json exists but run.json ledger.citecheck is not the record `register` writes — re-run register"))
         if run["ledger"].get("rows") != len(rows):
             out.append(("FAIL", "V2", f"run.json ledger.rows={run['ledger'].get('rows')} but ledger.jsonl has {len(rows)}"))
     else:
@@ -723,7 +776,8 @@ def check_run(run_dir: Path) -> list[tuple[str, str, str]]:
     if not rc.get("ran_at"):
         out.append(("FAIL", "V7", "no reuse_check — the run was not opened with `runs.py open` (INV-4)"))
     else:
-        cc = run["ledger"].get("citecheck") or {}
+        cc = run["ledger"].get("citecheck")
+        cc = cc if isinstance(cc, dict) else {}
         if cc.get("ran_at") and rc["ran_at"] > cc["ran_at"]:
             out.append(("FAIL", "V7", "reuse_check.ran_at is later than citecheck.ran_at — the reuse check did not precede P2"))
         if rc.get("trail_line") not in (run["result"].get("search_trail") or []) and run["run"]["state"] != "open":
@@ -793,7 +847,26 @@ def check_run(run_dir: Path) -> list[tuple[str, str, str]]:
                                                   "text nobody retrieved"))
         except (json.JSONDecodeError, AttributeError, TypeError):
             out.append(("FAIL", "V9", "sources/manifest.json is not readable"))
-    return out
+    return out + support_findings(run_dir, run, rows, created)
+
+
+def support_findings(run_dir: Path, run: dict, rows: list[dict], created: str) -> list[tuple[str, str, str]]:
+    """V10: what the support reading left open. Forwarded to a human, never a FAIL."""
+    exists = (run_dir / "support.json").exists()
+    due = re.fullmatch(r"\d{4}-\d{2}-\d{2}", created) and created >= SUPPORT_CUTOFF and run["run"].get("depth") != "quick"
+    if run["run"]["state"] == "open" or not rows or not (exists or due):
+        return []
+    try:
+        left = (sc := _supportcheck()).open_items(sc.survey(run_dir))
+    except Exception as e:                                  # noqa: BLE001
+        return [("WARN", "V10", f"the support reading cannot be confirmed — {type(e).__name__}: {e}")]
+    how = "`verify/supportcheck.py packet`, then a reader who did not write the claims"
+    says = {"does-not-support": "the cited passage does not carry the claim — move the span or change the claim",
+            "partly": "a part of the claim is not in the cited passage — cut it, or cite where it stands",
+            "stale": f"claim, span or text changed since the reading — {how}",
+            "not checkable now": "no text, a reader could not read it, or the span is not in it — restore or refetch it, or tag the row [secondary]",
+            "unread": f"readable, and no reading of it counts (none yet, or a rejected reader or answer) — {how}"}
+    return [("WARN", "V10", f"{len(ids)} {k} ({', '.join(map(str, ids[:6]))}{' …' if len(ids) > 6 else ''}): {says.get(k, 'open')}") for k, ids in left.items()]
 
 
 def print_findings(findings, as_json=False) -> int:
@@ -1112,6 +1185,7 @@ def cmd_list(a) -> int:
     for e in sorted(idx["entries"], key=lambda x: x.get("created", ""), reverse=True):
         print(f"{e['run_id']}\t{e.get('state')}\t{e.get('question', '')[:70]}\tkeys={len(e.get('keys', []))}")
     print(f"{len(idx['entries'])} run(s) in {home()}")
+    say_left_open(home())
     return 0
 
 

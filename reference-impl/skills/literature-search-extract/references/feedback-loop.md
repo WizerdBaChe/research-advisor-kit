@@ -19,6 +19,7 @@ below); everything else is a consequence.
   run.json                  contracts, findings verbatim, sources with keys, reuse_check, ledger stats, review_when
   ledger.jsonl              the P4.5 evidence ledger (unchanged citecheck row schema)
   citecheck.json            `verify/citecheck.py ledger.jsonl --json` output, stored, never rewritten
+  support.json              `verify/supportcheck.py collect`: every reading of every claim, with the hashes it was given on; the state is derived by `report`
   sources/<name>.txt        retrieved texts — never leave the machine (INV-10); written ONLY by
                             verify/fetchsrc.py; licensed text is ±400-char excerpt windows, never full
   sources/manifest.json     fetchsrc's provenance: url/path, host, route, status, sha256, retention state
@@ -43,13 +44,54 @@ stays behind the deliverable, never inside it.
 | P1 | `python ../loop/runs.py open --question "<question>" --depth <d> --mode <1\|2> [--caller <consumer id> --preset <name> --domain <profile>]` → prints `run_id`, the folder, and the reuse-check line. It performs the reuse check ITSELF and writes `reuse_check` into `run.json`. | **F-1/F-2**: `register` refuses a run without `reuse_check`; `check` V7 fails it. No `open` → no folder → the gate has nowhere to read from |
 | P2 | Copy the printed `reuse check: …` line into `search_trail` (it is pre-seeded in `run.json`). On a match, offer the UPDATE run (seed P2 with the prior run's `sources` + `search_trail`; search only unfilled gaps and the period since). | INV-4 |
 | P3/P4 | Derive each source's key as you triage: `python ../loop/idkey.py key "<identifier>"` (or `normalize --doi … --arxiv … --title … --author … --year …` when no identifier resolves). Fill `result.sources[]` with `key`, `aliases`, `unresolved`, `unresolved_basis`, `zotero_key` (from `connectors/zotero_local.py`). | INV-3: an unverifiable identifier is NOT minted into a key — the row becomes `unresolved:` and `gaps` says so |
-| P4.5 | Retrieve each cited text with `python verify/fetchsrc.py fetch\|local\|paste --run <run> …` (it consults the host policy, writes `sources/manifest.json`, and hands a refused host to the user with exit 3), write `ledger.jsonl`, run `fetchsrc.py excerpt --run <run>` for licensed texts, then `python verify/citecheck.py <run>/ledger.jsonl --json > <run>/citecheck.json`. | **F-3**: the gate reads from the folder; a floating ledger has no home; a text with no manifest entry FAILs provenance |
+| P4.5 | Retrieve each cited text with `python verify/fetchsrc.py fetch\|local\|paste --run <run> …` (it consults the host policy, writes `sources/manifest.json`, and hands a refused host to the user with exit 3), write `ledger.jsonl`, run `fetchsrc.py excerpt --run <run>` for licensed texts, then `python verify/citecheck.py <run>/ledger.jsonl --json > <run>/citecheck.json`. Past `quick`, then have a reader who wrote none of the claims judge them: `verify/supportcheck.py packet` / `collect` (`verification-gate.md` «The support reading»). | **F-3**: the gate reads from the folder; a floating ledger has no home; a text with no manifest entry FAILs provenance |
 | P5 | Put the deliverable text verbatim into `result.findings` (inline deliveries have no file — this IS the durable copy), fill `gaps`/`confidence`/`search_trail`, then `python ../loop/runs.py register <run>` → `record.md`, index, README. End the deliverable with the loop footer (below). | **F-4**: the mandatory Gaps/Confidence trailer carries the footer; `register` refuses an empty `findings` |
 | Mode 2 return | Add `run_id` and `sources[].key` (+ `review_when[]`) to the result contract — callers cite without re-resolving. | **F-5** |
 | Zotero close-out | The retraction re-sweep (rubric §3b) reports through `reflux.py retraction` — same path as a person. | **F-6** |
 
 Depth does not change any of this; `quick` runs are the招牌 use case and get a run
 folder like every other depth (a `quick` run with one numeric claim = one ledger row).
+
+## What is already held — asked before a search, and by `fetchsrc.py` before a fetch
+
+Every claim of every delivered run, and the project tables registered in
+`../loop/holdings.json`, answer to one reader (`../loop/holdings.py`; it writes nothing). **Public kit:
+`recall.py` (the first two commands below) is not shipped; use `holdings.py have | show | drift`. The shipped
+`holdings.json` registers the evidence runs only.**
+
+```
+python ~/.claude/tools/recall/recall.py query "<English terms>" --legs lit -v [--per-leg 15]   by words
+python ~/.claude/tools/recall/recall.py held "<the web search you are about to run>"             only what is near, each with its original passage
+python ../loop/holdings.py have <DOI | arXiv id | patent number>...                            by identifier
+python ../loop/holdings.py show <run_id>#<claim_id>                                            the words, numbers and source, and the passage the words stand in
+python ../loop/holdings.py drift                                                               what is held, what is left out and why
+```
+
+- **Ask in English, one question per query, with the quantity named** ("PECVD SiO2 etch rate in BHF", not
+  "etching"): the claims are in English and are ranked by shared words. An empty answer to one wording is not
+  "not held"; try the wording the paper would use. The leg runs only when `--legs` names it.
+- **The word in the brackets at the end of a hit (with `-v` also the start of the line below) says how far the claim was
+  checked; carry it into the deliverable.** `checked/full`,
+  `checked/partial`, `checked/abstract`: the quoted words were found in the stored source and no check failed; cite it
+  with the source `show` prints, for the conditions it states and no others. `number-open`: the same, but the claim's
+  number is not in the quoted words (computed by the run, elsewhere in the text, or in another unit): read it at the
+  locator before the number is cited. `second-hand`: "B, as cited in A", and its words were matched against
+  no text: open A before citing. `partly-supported`, `check-failed`,
+  `unchecked`, `project-noted`: a lead to follow, never a citation.
+- **`warned: …` behind the word is settled before the claim is cited:** `retraction` a notice stands on the source or
+  nobody could look for one, `identifier` no registry knows the source (a patent, a maker's page) or none was asked,
+  so retraction is unchecked too, `provenance` the text's origin or its unchanged state was not machine-verified (a
+  passage the user pasted, for one), `access_route` nobody stated how it was obtained, `admission` its numbers come from
+  a scanned page, `text_identity` the stored text does not name the paper, `access_tag` the stored text is short for "full",
+  `metadata` author, title or venue was not matched, `locator` the page stated is not the page found, `preprint` a
+  published version exists. `noted`: the writer left a remark; `show` prints it, and a caveat in it goes with the number.
+- **The word speaks for the claim and its quoted words only.** An answer names which quantities a project table holds
+  for the claim; `show` prints that row as it stands. Its fields mean what the project says they mean (`plus_minus`,
+  `inherited_from_design` = a condition that is not in this source): cite the paper from the claim, never from the row.
+- **`ALREADY HELD: …` from `fetchsrc.py fetch`** lists the claims this machine has from that paper. Read them
+  first; fetch on only for what they do not say. In a shell command give `have` the DOI, not a publisher's
+  address: the host guard reads any publisher address in a command as a fetch.
+- **A new project table** that points back at ledger claims is one row in `holdings.json`, not code.
 
 ## The loop footer (INV-5) — after Gaps and Confidence, in every deliverable
 
@@ -144,7 +186,11 @@ V5 footer · V6 related wikilinks · V7 reuse_check precedes the gate and is log
 `open` — a rejected claim delivered as cited is failure mode #8 · **V9** every
 text-bearing source names its `access_route`, `sources/manifest.json` exists, no entry a
 ledger row cites is left `pending-excerpt` (an uncited one — full text staged by Inbox
-`ingest` — is a WARN), and no text exists under a `hand_to_user` entry. FAIL where a
+`ingest` — is a WARN), and no text exists under a `hand_to_user` entry · **V10**
+(2026-12-22) what the support reading left open: does-not-support, partly, stale, unread,
+not checkable now, a `support.json` that cannot be read;
+always WARN, and with no `support.json` it reminds only runs past `quick` created from
+2026-12-23 on. FAIL where a
 tool parses (V1/V2/V3/V4/V7/V8), WARN where a human reads (V4b/V5/V6); V9 is WARN for
 runs created before 2026-09-12 (the instrument did not exist) and FAIL after.
 V2's numeric detector is a unit LIST (`runs.py NUM_UNIT_RE`), deliberately not a grammar:

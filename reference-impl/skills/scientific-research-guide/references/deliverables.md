@@ -133,6 +133,7 @@ Extended Data / Supplementary Materials
 - [ ] 統計：確切 p 值、效果量、CI、多重比較校正皆已報告
 - [ ] 局限性：方法 / 資料 / 可推廣性三面向誠實討論；每條寫出限制的是哪個結論與其後果，可修的缺陷已修而非列為局限（`~/.claude/references/writing-norms/claim-reach.md` §2）
 - [ ] 主張觸及範圍：Results／Discussion／Abstract 每個主張只宣稱證據撐得住的軸（方向／大小／顯著／因果／機制／真實元件／普遍性），同上檔 §1
+- [ ] 自我對帳：由沒寫過這份稿的讀者照七種問題讀一次，列出的每條都處理完（研究報告、稿件、審稿回覆信送出前都做；做法與七種問題：`~/.claude/references/writing-norms/self-consistency.md` §2、§3，自己重讀一遍不算）
 - [ ] 段落：Discussion 各段的首句依序讀下來是一份連貫大綱（`~/.claude/references/writing-norms/paragraph-plan.md` §2）
 - [ ] 倫理聲明與核准編號
 - [ ] 可重現性：數據版本控制、代碼倉庫、協議公開

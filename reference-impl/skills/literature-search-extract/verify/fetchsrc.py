@@ -38,6 +38,9 @@ Usage:
     python fetchsrc.py excerpt --run <dir> [--window 400]
     python fetchsrc.py status  --run <dir>   (also WRITES <run>/待你開啟清單.md: now-banned items, handed-back marks)
     python fetchsrc.py --selftest
+`fetch` first prints `ALREADY HELD: ...` when a delivered run or a project table on this machine holds claims from the
+same paper or the text of the same address (loop/holdings.py). It is a hint: the fetch goes on, the exit code does not
+change, and the ids go into the manifest entry (`already_held`).
 Exit: 0 written · 2 usage · 3 refused / challenged (HAND-TO-USER line printed too, because
 PowerShell `*>` loses exit codes — ops/lessons.md L-081).
 review-when: the policy schema changes; citecheck renames `source_text`; arXiv pacing changes.
@@ -277,6 +280,7 @@ def _store(run: Path, m: dict, name: str, text: str, entry: dict, retention: str
                   "retention_policy": retention, "fetched_at": now_iso(), "tool": TOOL})
     if retention == "full":
         p = run / "sources" / f"{name}.txt"
+        p.parent.mkdir(parents=True, exist_ok=True)
         write_text_lf(p, text)
         entry.update({"retention_state": "full", "status": "written", "file": f"sources/{name}.txt",
                       "sha256_file": full_sha})
@@ -437,10 +441,70 @@ def _bad_name(name: str) -> int:
     return 2
 
 
+def _runs_home() -> Path | None:
+    """The evidence home as loop/runs.py resolves it; None when this machine names none."""
+    env = os.environ.get("LSE_RUN_HOME")
+    if env:
+        return Path(env)
+    try:
+        sys.path.insert(0, str(HERE.parents[2] / "hooks" / "_lib"))
+        import roots as hkroots  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+        p = hkroots.path("NOTES_VAULT", "literature", "EvidenceRuns")
+        return Path(p) if p else None
+    except Exception:                                       # noqa: BLE001
+        return None
+
+
+def _run_path(name: str) -> Path:
+    """`--run`: a path, or the bare id of a registered run, which stands in the evidence home and not in the current folder."""
+    run = Path(name)
+    if not run.is_absolute() and len(run.parts) == 1 and not run.exists():
+        home = _runs_home()
+        if home and (home / name).is_dir():
+            return (home / name).resolve()
+    return run.resolve()
+
+
+def _no_run(run: Path) -> bool:
+    """Said and True when `--run` names no run folder. A worker's brief names a new folder in its output folder
+    (ops/20-dispatch.md §4a); in the evidence home, or under a parent that is not there, a new name is a typing error."""
+    if run.is_dir() or not run.exists() and run.parent.is_dir() and not (run.parent / "index.json").exists():
+        return False
+    print(f"no such run folder: {run} — nothing stored (open one with loop/runs.py open)")
+    return True
+
+
+def already_held(url: str, run: Path) -> list[str]:
+    """Say what this machine already holds from this address, and return its ids. Never a verdict and never a stop: the
+    caller may need another page of the same paper. Whatever goes wrong here costs one stderr line, not the fetch."""
+    try:
+        folder = HERE.parent / "loop"
+        sys.path.insert(0, str(folder))
+        try:
+            import holdings  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+        finally:
+            sys.path.remove(str(folder))
+        hits, notes = holdings.have([url], exclude_run=run.name)
+        if notes["unreadable"]:
+            print(f"held check is not complete: {'; '.join(notes['unreadable'])}", file=sys.stderr)
+        line = holdings.held_line(hits[0])
+        if line:
+            print(line)
+            if hits[0]["claims"]:
+                print(f"  read them first: python {(folder / 'holdings.py').as_posix()} show <claim id>; the word beside each count says how far it was checked")
+        return [v["id"] for v in hits[0]["claims"]] or [f"{t['run']}/{t['file']}" for t in hits[0]["texts"]]
+    except Exception as e:  # noqa: BLE001
+        print(f"held check skipped: {type(e).__name__}: {e}", file=sys.stderr)
+        return []
+
+
 def cmd_fetch(a) -> int:
     if not valid_name(a.name):
         return _bad_name(a.name)
-    run = Path(a.run).resolve()
+    run = _run_path(a.run)
+    if _no_run(run):
+        return 2
+    held = already_held(a.url, run)          # before the policy: a page this tool may not fetch can still be answered here
     m = load_manifest(run)
     host = access_policy.host_of(a.url)
     pol = access_policy.load()
@@ -450,6 +514,8 @@ def cmd_fetch(a) -> int:
     entry = {"name": a.name, "url": a.url, "host": host, "policy_row": "unlisted" if row.get("unlisted") else row.get("host"),
              "policy_class": row.get("class"), "licence_basis": a.oa or row.get("licence_basis", ""),
              "basis_from_caller": bool(a.oa), "policy_verified": row.get("verified", "")}
+    if held:
+        entry["already_held"] = held
     want = getattr(a, "want", "") or ""
     if not allowed:
         return refuse(run, m, a.name, entry, reason, a.url, want)
@@ -498,7 +564,9 @@ def cmd_fetch(a) -> int:
 def cmd_local(a) -> int:
     if not valid_name(a.name):
         return _bad_name(a.name)
-    run = Path(a.run).resolve()
+    run = _run_path(a.run)
+    if _no_run(run):
+        return 2
     m = load_manifest(run)
     pdf = Path(a.pdf)
     if not pdf.exists():
@@ -529,7 +597,9 @@ def cmd_local(a) -> int:
 def cmd_paste(a) -> int:
     if not valid_name(a.name):
         return _bad_name(a.name)
-    run = Path(a.run).resolve()
+    run = _run_path(a.run)
+    if _no_run(run):
+        return 2
     m = load_manifest(run)
     src = Path(getattr(a, "from"))
     if not src.exists():
@@ -616,7 +686,9 @@ def cmd_excerpt(a) -> int:
     """Derive excerpt windows from the scratch full text. Re-derives an already-excerpted entry when the
     ledger now cites a different set of spans than the one recorded (`spans_cited`), or with --redo
     (QA 2026-09-11 F-11); the scratch copy must still exist for that."""
-    run = Path(a.run).resolve()
+    run = _run_path(a.run)
+    if _no_run(run):
+        return 2
     m = load_manifest(run)
     redo = bool(getattr(a, "redo", False))
     done = 0
@@ -668,7 +740,7 @@ def cmd_excerpt(a) -> int:
 
 
 def cmd_status(a) -> int:
-    run = Path(a.run).resolve()
+    run = _run_path(a.run)
     m = load_manifest(run)
     for name, e in m["entries"].items():
         print(f"{name:24} route={e.get('route', '-'):13} status={e.get('status', '-'):9} host={e.get('host', '-') or '-':28} "
@@ -735,6 +807,24 @@ def selftest() -> int:
         calls.append(url)
         return canned.get(url, (404, b"", "text/html"))
 
+    with tempfile.TemporaryDirectory() as td:
+        kept = os.environ.get("LSE_RUN_HOME"), os.getcwd()
+        try:
+            (Path(td) / "home" / "20260101_run").mkdir(parents=True)
+            (Path(td) / "cwd" / "local").mkdir(parents=True)
+            os.environ["LSE_RUN_HOME"] = str(Path(td) / "home")
+            os.chdir(Path(td) / "cwd")
+            ok("a bare run id is found in the evidence home", _run_path("20260101_run") == (Path(td) / "home" / "20260101_run").resolve())
+            ok("a folder that stands here wins over the home", _run_path("local") == (Path(td) / "cwd" / "local").resolve())
+            ok("an unknown bare name and a path stay relative to the current folder",
+               _run_path("nope") == (Path(td) / "cwd" / "nope").resolve() and _run_path("sub/20260101_run") == (Path(td) / "cwd" / "sub" / "20260101_run").resolve())
+        finally:
+            os.chdir(kept[1])
+            if kept[0] is None:
+                os.environ.pop("LSE_RUN_HOME", None)
+            else:
+                os.environ["LSE_RUN_HOME"] = kept[0]
+
     pol = {"schema": "literature-host-policy@1",
            "unlisted_default": {"class": "unlisted", "agent_surfaces": ["script", "webfetch"], "max_per_run": 1,
                                 "retention": "excerpt", "run_cap_distinct_unlisted_hosts": 3},
@@ -748,6 +838,12 @@ def selftest() -> int:
         (tmpp / "policy.json").write_text(json.dumps(pol), encoding="utf-8")
         os.environ["LSE_HOST_POLICY"] = str(tmpp / "policy.json")
         os.environ["LSE_FETCH_SCRATCH"] = str(tmpp / "scratch")
+        real_registry = os.environ.get("LSE_HOLDINGS"), os.environ.pop("LSE_RUN_HOME", None)
+        store = tmpp / "held"
+        store.mkdir()
+        (tmpp / "holdings.json").write_text(json.dumps({"schema": "lse-holdings/1", "stores": [
+            {"name": "ev", "adapter": "evidence_runs", "path": str(store), "owner": "selftest"}]}), encoding="utf-8")
+        os.environ["LSE_HOLDINGS"] = str(tmpp / "holdings.json")
         run = tmpp / "20260911_selftest"
         (run / "sources").mkdir(parents=True)
         HTTP_GET = fake_get
@@ -1057,8 +1153,77 @@ def selftest() -> int:
                    and "tiny_bad" not in m["entries"], f"rc={rc} bad={rc_bad}")
             except ImportError:
                 print("skip      local-pdf case (pymupdf not installed)")
+            # 11 a run folder without sources/ is a run; a path without a run folder is a typing error
+            bare = tmpp / "20260912_bare"
+            bare.mkdir()
+            rc = cmd_fetch(A(run=str(bare), url="https://open.example/paper", name="first", oa=""))
+            ok("must-FETCH into a run that has no sources/ folder yet", rc == 0 and (bare / "sources" / "first.txt").exists(), f"rc={rc}")
+            n0 = len(calls)
+            home = tmpp / "home"
+            home.mkdir()
+            (home / "index.json").write_text("{}", encoding="utf-8")
+            (tmpp / "a_file").write_text("x", encoding="utf-8")
+            rc = cmd_fetch(A(run=str(tmpp / "a_file"), url="https://open.example/paper", name="first", oa=""))
+            ok("must-REFUSE a file given as the run folder (exit 2, no HTTP call)", rc == 2 and len(calls) == n0, f"rc={rc}")
+            for where, gone in (("in the evidence home", home / "no-such-run"), ("under a folder that does not exist", tmpp / "nowhere" / "run")):
+                rc = cmd_fetch(A(run=str(gone), url="https://open.example/paper", name="first", oa=""))
+                ok(f"must-REFUSE a new run folder {where} (exit 2, no HTTP call, nothing made)",
+                   rc == 2 and len(calls) == n0 and not gone.exists(), f"rc={rc}")
+            worker = tmpp / "fetchrun"
+            rc = cmd_fetch(A(run=str(worker), url="https://open.example/paper", name="first", oa=""))
+            ok("must-MAKE the run folder a worker's brief names in its own output folder", rc == 0 and (worker / "sources" / "first.txt").exists(), f"rc={rc}")
+            handed = tmpp / "20260912_handed"
+            handed.mkdir()
+            (tmpp / "passage.txt").write_text("a passage " * 30, encoding="utf-8")
+            rc = cmd_paste(A(run=str(handed), **{"from": str(tmpp / "passage.txt")}, name="p", origin="", oa="CC BY"))
+            gone = tmpp / "nowhere" / "run"
+            said = [cmd_paste(A(run=str(gone), **{"from": str(tmpp / "passage.txt")}, name="p", origin="", oa="CC BY")),
+                    cmd_local(A(run=str(gone), pdf=str(tmpp / "passage.txt"), name="p", oa="CC BY", key="", variant="")), cmd_excerpt(A(run=str(gone), window=0, redo=False))]
+            ok("must-REFUSE a mistyped run folder in paste, local and excerpt too (exit 2, nothing made)", said == [2, 2, 2] and not gone.parent.exists(), f"rc={said}")
+            ok("must-STORE a whole open passage in a run that has no sources/ folder yet", rc == 0 and (handed / "sources" / "p.txt").exists(), f"rc={rc}")
+
+            # 12 a paper already held is named, and nothing else about the fetch changes
+            import contextlib
+            import io
+
+            def said_by(url: str, name: str, into: Path) -> tuple[int, str, str, dict]:
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    rc = cmd_fetch(A(run=str(into), url=url, name=name, oa=""))
+                return rc, out.getvalue(), err.getvalue(), load_manifest(into)["entries"][name]
+
+            page = "https://open.example/doi/10.1364/oe.25.013035"
+            canned[page] = canned["https://open.example/paper"]
+            into = tmpp / "20261222_held"
+            into.mkdir()
+            rc0, out0, err0, e0 = said_by(page, "before", into)
+            ok("must-NOT say a word about a paper nobody holds", rc0 == 0 and "HELD" not in out0 and not err0 and "already_held" not in e0, f"{out0!r} {err0!r}")
+            d = store / "20260101_old"
+            d.mkdir()
+            row = {"claim_id": "C1", "claim": "The loss is 1.4 dB.", "source_id": "10.1364/oe.25.013035", "cite_as": "Xu 2023", "access_tag": "full"}
+            (d / "run.json").write_text(json.dumps({"run": {"state": "delivered"}}), encoding="utf-8")
+            (d / "ledger.jsonl").write_text(json.dumps(row), encoding="utf-8")
+            (d / "citecheck.json").write_text(json.dumps([{**row, "checks": [["support", "OK", ""]]}]), encoding="utf-8")
+            n0 = len(calls)
+            rc1, out1, err1, e1 = said_by(page, "after", into)
+            ok("must-NAME the claims already held, and still fetch and store the page",
+               rc1 == 0 and "ALREADY HELD" in out1 and "20260101_old#C1" in out1 and len(calls) == n0 + 1 and (into / "sources" / "after.txt").exists()
+               and e1.get("already_held") == ["20260101_old#C1"], f"{out1!r} {err1!r}")
+            ok("must-ADD lines only: what the fetch itself prints is unchanged",
+               out1.replace("after", "before").endswith(out0), f"{out0!r} / {out1!r}")
+            rc2, out2, _, e2 = said_by("https://banned.example/doi/full/10.1364/oe.25.013035", "walled", into)
+            ok("must-NAME them for a page this tool may not fetch, and still refuse it",
+               rc2 == 3 and "20260101_old#C1" in out2 and e2.get("route") == "hand_to_user" and e2.get("already_held") == ["20260101_old#C1"], f"rc={rc2} {out2!r}")
+            _, out3, _, _ = said_by(page, "mine", d)
+            ok("must-NOT count the run being filled as a holder of its own paper", "HELD" not in out3, out3)
+            (tmpp / "holdings.json").write_text("{", encoding="utf-8")
+            rc4, out4, err4, e4 = said_by(page, "broken", into)
+            ok("must-FETCH when the held check itself is broken, and say so on stderr",
+               rc4 == 0 and (into / "sources" / "broken.txt").exists() and "held check skipped" in err4 and "HELD" not in out4 and "already_held" not in e4, f"{out4!r} {err4!r}")
         finally:
             HTTP_GET = _http_get
+            for k, v in zip(("LSE_HOLDINGS", "LSE_RUN_HOME"), real_registry):
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
             os.environ.pop("LSE_HOST_POLICY", None)
             os.environ.pop("LSE_FETCH_SCRATCH", None)
     print("-" * 72)

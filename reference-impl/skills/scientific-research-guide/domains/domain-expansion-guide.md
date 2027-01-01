@@ -547,6 +547,15 @@ Existing base profiles (`plasmonic_waveguide.md`, `topological_insulator.md`,
 low-cost convention worth continuing for new base profiles, but it is not yet part of §3's
 required seven nodes — a profile missing it is not structurally invalid.
 
+**Optional `## Local material (this machine)` section** (added 2026-12-19; first in
+`plasmonic_waveguide.md` and `topological_insulator.md`): the user's own prior reading and work
+in the domain — one query command over your own notes and files (the origin uses its own `recall.py`,
+not shipped), then the case, run and project folders it would surface. Placed after the Conflict
+Notes; SKILL.md § Domain profiles (d) makes a loaded profile run it. It is a reading list,
+never a ledger: an entry becomes an anchor only through §9 step 2. Add one when a domain has
+filed local material that a WORK session in that domain did not reach (the 2026-12-19 audit
+found 1 of 21 manifest files pointing at local data).
+
 **When a `Notes for AI use:` line points at an optional external tool** (a local literature
 corpus, a terminology/glossary vault, a simulation-tool inventory, etc.), write it as a
 **swappable slot, not a hard dependency** — the same pattern already used for `prism` in
@@ -1092,8 +1101,8 @@ this skill has already paid for twice.
    counts against that fixture's own header. Since 2026-08-26 the live tree holds no
    KEYWORD-OVERLAP finding, so a clean live run no longer distinguishes a working check from
    a broken one; the fixture is the only positive control left.
-6. **Wire in and test in the same change, not later**: SKILL.md description keywords,
-   `~/.claude/skill-trigger-dict.md` entry, and an eval routing case in `evals/evals.json`,
+6. **Wire in and test in the same change, not later**: SKILL.md description keywords
+   and an eval routing case in `evals/evals.json`,
    actually run. (Five profiles once shipped over three weeks with this step deferred; the
    first negative control written found a real defect immediately.) **Do not decide the re-run
    scope by eye either** — run `python tools/eval-impact.py` and re-grade the cases it names;

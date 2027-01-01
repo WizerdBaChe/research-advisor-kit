@@ -1,0 +1,13 @@
+{
+ "schema": "lse-holdings/1",
+ "_doc": "Stores of literature claims this machine already holds, read by holdings.py. One row per store. path: a role from adapt/host.toml plus the rest. adapter: evidence_runs (a home of run folders) or claim_rows (a project table whose rows carry ledger_claim_id; lane_run = the run a lane-local id belongs to). A store comes after the stores its rows point into. local_only: its text never goes to a service outside this machine, except through a door named in open_to.",
+ "stores": [
+  {
+   "name": "evidence-runs",
+   "adapter": "evidence_runs",
+   "path": "${NOTES_VAULT}/literature/EvidenceRuns",
+   "owner": "literature-search-extract",
+   "local_only": true
+  }
+ ]
+}

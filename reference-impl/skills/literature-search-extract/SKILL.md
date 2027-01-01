@@ -28,10 +28,8 @@ skills that need literature input mid-workflow.
 - **Zero fabrication is the hard constraint.** Never invent a citation, DOI, page number,
   author list, numeric value, or quotation. An honest gap is a valid deliverable; a
   plausible-looking fake reference is this skill's worst failure — and **attaching a real
-  source to a claim it does not make is the same sin better disguised** (failure mode #8,
-  narrowed at P4.5: the gate proves the quoted span is in the retrieved text, never that it
-  supports the claim — see verification-gate.md "Never ruled on"). "Not found in searched
-  sources" is itself a claim: failure mode #10.
+  source to a claim it does not make is the same sin better disguised** (narrowed at P4.5: `citecheck.py` proves the span is in the retrieved text, the support reading
+  whether it supports the claim). "Not found in searched sources" is itself a claim: it needs the P2 recall check.
 - **Access honesty.** Distinguish what you actually read. Tag every source with an access
   level (see P3) and never present abstract-only knowledge as if the full text was read.
 - **Copyright boundary.** Quote sparingly (short excerpts with quotation marks + locator);
@@ -105,7 +103,8 @@ abstract-summarizing, which is the anti-pattern this skill exists to prevent.
 - **Mixed** — supplied sources as the core plus targeted supplemental search;
   `search_trail` must distinguish supplied vs discovered sources.
 
-Tool priority: **registered connectors whose source class matches the need** (probe
+Tool priority: **claims already checked here** (`recall.py query "<English terms>" --legs lit -v`; **`recall.py` is not shipped in the public kit: use
+`loop/holdings.py have <identifier>`**; `references/feedback-loop.md` «What is already held») → **registered connectors whose source class matches the need** (probe
 before routing — a stale process returns 404, and a 404 reads as "no results") → **the
 local corpus** (`zotero_local` + `local_pdf_library`: they rank what the user already
 collected, never search the web; `connectors/local_find.py` greps the textbook exports and
@@ -203,8 +202,10 @@ Per row it also checks title/authors/venue against the resolved record, every nu
 claim against the span, the text's provenance manifest + access route, and retraction notices.
 **Scope is by claim kind first, depth second.** Every **numeric or disputed** claim gets
 a row at EVERY depth, `quick` included. Depth widens the net: `standard` adds all
-load-bearing claims, `exhaustive` everything.
-Protocol, repair order, set-level checks: `references/verification-gate.md`.
+load-bearing claims, `exhaustive` everything. **Then have the claims read against their passages**
+(every run past `quick`, and any number somebody will act on): `verify/supportcheck.py packet` → a fresh
+reader that wrote none of the claims → `collect`. A source nobody could read is `not-checked`, never
+support; settle each partly / does-not-support before P5. Protocol, verdicts, repair order, reader accuracy, set-level checks: `references/verification-gate.md`.
 
 ### P5 — Synthesis into the requested deliverable
 Assemble extracted items into the `output_format`, in the requested `language`:
@@ -212,9 +213,10 @@ Assemble extracted items into the `output_format`, in the requested `language`:
 - Structure follows the format catalog below; ready-to-copy templates, filled examples
   and a full result-contract example live in `references/output-templates.md` — use its
   field/column sets verbatim for Mode 2 returns (callers parse by field name).
-- End with the **gaps** and **confidence** sections — mandatory, even when empty
-  ("all targets filled; no conflicts found") — then the loop footer: `run_id`, keys, review-when,
-  and one **AI-use disclosure** line (which steps a model ran, what a human verified).
+- Past an inline `quick` answer, end with **gaps** and **confidence** (say so when nothing is missing and
+  nothing conflicts), then the loop footer: `run_id`, keys, review-when, and one **AI-use disclosure** line
+  (which steps a model ran, what a human verified). An inline `quick` answer says what was not found or
+  conflicts, if anything, and stops. A Mode 2 return always carries the whole result contract.
 - Deliver inline by default. Create a file only when the user (Mode 1) or the caller
   contract (Mode 2) explicitly requests one — never because the content is long; and
   always a NEW file, never overwriting an existing report. Language rules per Mode:
@@ -239,35 +241,24 @@ ones (assumption census · method census · concept lineage · researcher geneal
 (read it to infer `output_format` from the task verb) and each format's shape:
 `references/output-format-catalog.md`; templates: `references/output-templates.md`.
 
-## Failure modes to actively avoid
+## Failure modes this skill was built from
 
-Numbered by history, not by severity — **#8 is the dangerous one**: it survives every
-other check on this list and is invisible in the finished document.
+Numbers are kept because the tools and references cite them; #1 to #7 (invented citations, abstract
+shown as full text, generic summary instead of extraction, bare numbers, conflicts smoothed over,
+unbounded search, one-group evidence) are covered by P1 to P5 above.
 
-1. **Fabricated or "reconstructed" citations** — the cardinal sin; verify every
-   identifier resolves before including it.
-2. **Abstract-only knowledge dressed as full-text reading** — the access tag exists to
-   prevent this.
-3. **Generic summarization instead of targeted extraction** — if the deliverable could
-   have been written from abstracts alone, P1/P4 were skipped.
-4. **Numbers without conditions/units/uncertainty** — incomplete extraction, redo P4.
-5. **Silently resolving source conflicts** — conflicts are findings, not noise.
-6. **Unbounded search** — respect the depth quota and stopping rule; log the boundary.
-7. **Single-cluster evidence** — "consensus" drawn from one citation bubble, one
-   group, or one language; run the rubric's bias/coverage check before P5.
-8. **A real source cited for something it does not say** — the identifier resolves, the
-   author is right, the paper exists, and the claim is not in it. Invisible to a reader
-   and actively *rewarded* (citation density reads as rigor); measured rates and their
-   sources in `references/verification-gate.md`. P4.5 exists for this one.
-9. **Dispatcher seed anchors trusted over the corpus** — a caller's "known papers" list
-   is hints, not ground truth (it may be transcribed from a bibliography the project
-   never read). Grep-verify every seed against the recorded corpus; reject and REPORT
-   the misses. Verified seeds then become P2's positive control, not a shortcut.
-10. **An unexamined "not found"** — the deliverable's most dangerous sentence, because
-    it looks identical whether the literature is absent or the query was wrong. Never
-    ship one that has not survived the P2 recall check.
-11. **Machine retrieval from an access-controlled host** — a 403/CAPTCHA answered with another
-    User-Agent, headless browser or logged-in profile; the publisher then blocks the whole IP range.
+- **#1 Fabricated or "reconstructed" citations** (the cardinal sin): verify every identifier resolves
+  before including it.
+- **#8 A real source cited for something it does not say** (the dangerous one): the identifier resolves, the
+  paper exists, the claim is not in it, and the reader cannot see it. Measured rates:
+  `references/verification-gate.md`. P4.5 exists for it, its support reading above all.
+- **#9 Seeds trusted over the corpus:** a caller's "known papers" list may be transcribed from a bibliography
+  nobody read. Verify every seed against the recorded corpus and report the misses; verified seeds become
+  P2's positive control, not a shortcut.
+- **#10 An unexamined "not found"** reads the same whether the literature is absent or the query was wrong.
+  Never ship one that has not survived the P2 recall check.
+- **#11 Machine retrieval from an access-controlled host:** a 403 or CAPTCHA answered with another User-Agent,
+  a headless browser or a logged-in profile; the publisher then blocks the whole IP range.
 
 ## Reference map
 
@@ -282,7 +273,7 @@ pipeline names it. P1→P5 is self-sufficient at `quick`/`standard` depth withou
   policy, access-ceiling and cost rules, per-connector field maps, Zotero close-out.
   Contract and secret boundary: `connectors/README.md`; probe: `connectors/probe.py`.
 - `references/verification-gate.md` — P4.5 protocol: evidence ledger, what the gate may
-  and may not rule on, repair order. Tools: `verify/citecheck.py`, `verify/fetchsrc.py`.
+  and may not rule on, support reading, repair order. Tools in `verify/`: `citecheck.py`, `supportcheck.py`, `fetchsrc.py`.
 - **Published reference lists come from the tool, never from typing** (`verify/apabib.py`) — usage, exit codes, ledger diff: `references/verification-gate.md` §Reference-list tool (apabib).
 - **Central bibliography freshness (BB12)** — the stale-bibliography NOTICE and refresh command: `references/feedback-loop.md` §Central bibliography freshness (BB12).
 - `references/portability.md` — READ FIRST when running outside Claude Code (other

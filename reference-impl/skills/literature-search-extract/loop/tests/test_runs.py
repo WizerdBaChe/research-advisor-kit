@@ -166,8 +166,45 @@ class TestOpenAndRegister(TempHome):
         self.assertEqual(out["matches"], ["20260903_good-copy"])
         self.assertIn("1 prior run(s) matched", out["reuse_check"])
 
+    def test_open_names_the_runs_nobody_closed(self):
+        import io
+        import contextlib
+        for run_id, state, created in (("20260903_forgotten", "open", "2026-09-03T10:00:00+08:00"), ("20260903_dropped", "aborted", "2026-09-03T10:00:00+08:00"),
+                                       ("20260903_done", "delivered", "2026-09-03T10:00:00+08:00"), ("29990101_fresh", "open", "2999-01-01T10:00:00+08:00")):
+            d = self.place_good(run_id)
+            run = runs.load_run(d)
+            run["run"].update(state=state, created=created)
+            runs.save_run(d, run)
+        (runs.home() / "20260904_broken").mkdir()
+        (runs.home() / "20260904_broken" / "run.json").write_text("{", encoding="utf-8")
+        (runs.home() / "20260904_cp950").mkdir()
+        (runs.home() / "20260904_cp950" / "run.json").write_bytes('{"run": {"state": "開啟"}}'.encode("cp950"))
+        self.assertEqual(runs.left_open(runs.home()), ["20260903_forgotten", "20260904_broken (run.json unreadable)", "20260904_cp950 (run.json unreadable)"])
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(runs.cmd_open(self.open_args()), 0)
+        self.assertIn("20260903_forgotten", err.getvalue())
+        json.loads(out.getvalue())                             # stdout stays the one JSON line callers parse
+
+    def test_left_open_counts_whole_days(self):
+        import datetime
+        for days in (7, 8):
+            d = self.place_good(f"20260903_open-{days}-days")
+            run = runs.load_run(d)
+            run["run"].update(state="open", created=(datetime.date.today() - datetime.timedelta(days=days)).isoformat() + "T23:59:59+08:00")
+            runs.save_run(d, run)
+        self.assertEqual(runs.left_open(runs.home()), ["20260903_open-8-days"])
+
 
 class TestCheck(TempHome):
+    def test_a_citecheck_field_that_is_no_record_is_a_finding_not_a_crash(self):
+        d = self.place_good("20260903_string-field")
+        run = runs.load_run(d)
+        for value, fails in ((run["ledger"]["citecheck"], 0), ("PASS (0 FAIL)", 1), (None, 1)):
+            run["ledger"]["citecheck"] = value
+            (d / "run.json").write_text(json.dumps(run, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(sum("re-run register" in m for s, r, m in runs.check_run(d) if (s, r) == ("FAIL", "V2")), fails, value)
+
     def test_fixtures_two_sided(self):
         good = runs.check_run(GOOD)
         self.assertEqual([f for f in good if f[0] == "FAIL"], [], good)
@@ -227,6 +264,106 @@ class TestCheck(TempHome):
         f = runs.check_run(d)
         self.assertFalse(any(s == "FAIL" and r == "V9" and "pending-excerpt" in m for s, r, m in f), f)
         self.assertTrue(any(s == "WARN" and r == "V9" and "Park2022_fulltext" in m and "staged" in m for s, r, m in f), f)
+
+    def support_file(self, d, verdict, claim_sha=None, why=None):
+        sc = runs._supportcheck()
+        row = runs.ledger_rows(d)[0]
+        on = sc.inputs_of(row, sc.text_of(row, d)[0])
+        on["claim_sha256"] = claim_sha or on["claim_sha256"]
+        read = {"at": "2026-12-23T10:00:00", "reader": "r", "said": verdict, "verdict": None if why else verdict, "counted": not why,
+                "why_not_counted": why, "basis": "", "note": "n", "access_tag": "abstract", **on}
+        (d / "support.json").write_text(json.dumps({"schema": sc.SCHEMA, "packets": [
+            {"reader": "r", "brief_sha256": sc.brief_sha(), "packet_sha256": "p", "controls": {"passed": True}}], "rows": [
+            {"claim_id": row["claim_id"], "reads": [read]}]}), encoding="utf-8")
+
+    def test_v10_support_reading_is_forwarded_and_never_fails(self):
+        v10 = lambda d: [(s, m) for s, r, m in runs.check_run(d) if r == "V10"]      # noqa: E731
+        d = self.place_good("20260903_support")
+        self.assertEqual(v10(d), [])                                   # a run from before the instrument is not nagged
+        self.assertEqual(runs.support_lines(d), [])
+        run = runs.load_run(d)
+        run["run"]["created"] = "2026-12-23T10:00:00+08:00"
+        runs.save_run(d, run)
+        self.assertEqual(v10(d), [])                                   # `quick`: no reminder
+        run["run"]["depth"] = "standard"
+        runs.save_run(d, run)
+        self.assertEqual([s for s, m in v10(d) if m.startswith("1 unread (C1)")], ["WARN"])
+        self.support_file(d, "supports")
+        self.assertEqual(v10(d), [])
+        self.assertIn("支撐 1 · 部分 0", runs.support_lines(d)[0])
+        rows = [{**r, "access_tag": "abstract"} for r in runs.ledger_rows(d)]          # the tag is read from the ledger as it stands
+        (d / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+        self.assertIn("支撐 1（其中 1 列只看得到摘要）", runs.support_lines(d)[0])
+        self.assertIn("支撐 1（其中 1 列只看得到摘要）", runs.record_md(runs.load_run(d), d))
+        self.support_file(d, "does-not-support")
+        self.assertEqual([s for s, m in v10(d) if m.startswith("1 does-not-support (C1)")], ["WARN"])
+        self.support_file(d, "partly")
+        self.assertEqual([s for s, m in v10(d) if m.startswith("1 partly (C1)")], ["WARN"])
+        self.support_file(d, "supports", claim_sha="0" * 64)
+        self.assertEqual([s for s, m in v10(d) if m.startswith("1 stale (C1)")], ["WARN"])
+        for why in ("reader-failed-controls", "not-answered", "basis-not-in-passage"):      # read, and the reading does not count
+            self.support_file(d, "supports", why=why)
+            self.assertEqual([s for s, m in v10(d) if m.startswith("1 unread (C1)")], ["WARN"], why)
+            self.assertIn("支撐 0 ", runs.support_lines(d)[0])
+
+        # the text goes: support goes with it and is named; a low verdict stays
+        text = d / runs.ledger_rows(d)[0]["source_text"]
+        kept = text.read_text(encoding="utf-8")
+        for verdict, card, says in (("supports", "支撐 0 · 部分 0 · 不支撐 0 · 未查 1", "1 not checkable now (C1)"),
+                                    ("does-not-support", "支撐 0 · 部分 0 · 不支撐 1 · 未查 0", "1 does-not-support (C1)")):
+            text.write_text(kept, encoding="utf-8")
+            self.support_file(d, verdict)
+            text.unlink()
+            self.assertIn(card, runs.support_lines(d)[0])
+            self.assertEqual([s for s, m in v10(d) if m.startswith(says)], ["WARN"])
+
+    def test_v10_and_report_leave_the_same_rows_open(self):
+        import contextlib
+        import io
+        sc = runs._supportcheck()
+        d = self.place_good("20260903_sameopen")
+        run = runs.load_run(d)
+        run["run"].update(created="2026-12-23T10:00:00+08:00", depth="standard")
+        runs.save_run(d, run)
+        good = runs.ledger_rows(d)[0]
+        kinds = {"readable": ({}, "unread"), "no source_text": ({"source_text": None}, "not checkable now"),
+                 "file missing": ({"source_text": "sources/none.txt"}, "not checkable now"), "span absent": ({"support_span": "words that are not in it"}, "not checkable now"),
+                 "secondary": ({"access_tag": "secondary"}, None), "computed": ({"derived": True}, None)}
+        for with_file in (False, True):                 # a support.json that says C1 is supported, or none at all
+            for names in [[k] for k in kinds] + [list(kinds)]:
+                rows = ([good] if with_file else []) + [{**good, **kinds[k][0], "claim_id": f"X{n}"} for n, k in enumerate(names)]
+                (d / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+                self.support_file(d, "supports") if with_file else (d / "support.json").unlink(missing_ok=True)
+                want = {f"X{n}": kinds[k][1] for n, k in enumerate(names) if kinds[k][1]}
+                found = [(s, m) for s, r, m in runs.check_run(d) if r == "V10"]
+                named = {cid: kind for _, m in found for kind in ("unread", "not checkable now") if f" {kind} (" in m
+                         for cid in m.split("(", 1)[1].split(")", 1)[0].split(", ")}
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    code = sc.report(d)
+                listed = sorted(ln.split(":")[0].split()[-1] + " " + " ".join(ln.split(":")[0].split()[:-1])
+                                for ln in out.getvalue().splitlines() if ln.startswith("  "))        # a list: a row named twice is seen
+                self.assertEqual(listed, sorted(f"X{n} {kinds[k][1] or 'not-checked'}" for n, k in enumerate(names)), (with_file, names))
+                self.assertEqual((named, {s for s, _ in found} <= {"WARN"}, len(found)), (want, True, len(set(want.values()))), (with_file, names))
+                self.assertEqual(code, 3 if want or not with_file else 0, (with_file, names))
+
+    def test_report_names_a_declared_row_whose_id_repeats(self):
+        import contextlib
+        import io
+        d = self.place_good("20260903_repeatid")
+        good = runs.ledger_rows(d)[0]
+        rows = [{**good, "claim_id": "X", "source_text": None}, {**good, "claim_id": "X", "derived": True}]
+        (d / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+        (d / "support.json").unlink(missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            runs._supportcheck().report(d)
+        self.assertEqual([ln.split(":")[0].strip() for ln in out.getvalue().splitlines() if ln.startswith("  ")], ["not checkable now X", "not-checked       X"])
+
+    def test_unreadable_support_file_is_said_and_never_stops_the_card(self):
+        d = self.place_good("20260903_badsupport")
+        for text in ('{"schema": "other/9", "rows": [], "packets": []}', '{"schema": "lse-support/1", "rows": []}', '{"schema": "lse-sup', "[]", ""):
+            (d / "support.json").write_text(text, encoding="utf-8")
+            self.assertEqual([(s, "cannot be confirmed" in m) for s, r, m in runs.check_run(d) if r == "V10"], [("WARN", True)], text)
+            self.assertIn("讀不出來", runs.record_md(runs.load_run(d), d))        # register / adopt / reflux write the card last
 
     def test_selftest_calibrated(self):
         import io

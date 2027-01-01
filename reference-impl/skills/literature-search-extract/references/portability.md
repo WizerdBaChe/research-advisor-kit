@@ -43,8 +43,7 @@ the same pipeline with substituted bindings.
 
 ## Claude-only constructs — ignore, do not emulate
 
-- Frontmatter `description` trigger phrasing and `~/.claude/skill-trigger-dict.md`
-  references: Claude Code routing metadata. Other hosts invoke this skill explicitly.
+- Frontmatter `description` trigger phrasing: Claude Code routing metadata. Other hosts invoke this skill explicitly.
 - Cross-skill handoffs named in SKILL.md (scientific-research-guide…):
   if the named skill does not exist in this runtime, absorb the need into the honest
   `gaps` output or ask the user — do not silently claim the handoff happened.

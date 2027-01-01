@@ -25,7 +25,8 @@ contract example for Mode 2 returns.
   `[synthesis]`, `[secondary]` — never leave a cell silently blank.
 - **Delivery is inline by default.** Any format below becomes a file artifact only when
   the user (Mode 1) or the caller contract (Mode 2) explicitly requests a file — content
-  length alone never justifies writing one.
+  length alone never justifies writing one. A Mode 1 report delivered as a file passes
+  `~/.claude/references/writing-norms/self-consistency.md` first.
 - **AI-use disclosure line** (added 2026-09-11; a university library's principle 2 "透明與揭露" and
   Elsevier's author policy both require it, and a deliverable that will be pasted into a
   thesis or paper inherits the requirement). One line after the loop footer, both modes:

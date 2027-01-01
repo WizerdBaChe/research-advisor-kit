@@ -54,6 +54,13 @@ WHAT IT RULES ON, and only this:
         deny on patents.google.com listed crossref/arXiv/script only, so a patent-number
         check went to a hand-written urllib script the patents-grabber skill forbids
         (feedback row 3b40171b). The owning tool's own calls carry no URL and are never seen.
+  CITED PAGE (user ruling 2026-12-24 「可以 照建議改規則」, a proposal for the origin's
+        own site) a listed `open` host without a browser surface
+        may still be opened by playwright-headless, the browser WITHOUT the user's login (the in-app pane keeps
+        sign-ins, so not that one), when the exact plain https address stands in the `sources:` of a note the policy's `cited_capture.notes` names AND the row
+        carries `cited_capture`, the reading of that host's terms. For one picture beside the claim it backs.
+        No other class, no other surface, no subdomain; an unreadable note or an empty `sources:` grants nothing. Logged as
+        an allow row with `cited_by`. Controls K-*.
   ALLOW everything else, silently (except the ROUTE notice above). An UNLISTED non-publisher host reached by WebFetch or by a
         shell command with no retrieval verb is ordinary web reading and this hook has no
         opinion on it; the other per-run caps (larger `max_per_run`, the three-unlisted-hosts
@@ -110,8 +117,14 @@ hosts are not logged either, EXCEPT a retrieval shell call to one (decision
 `unlisted_script`, the counter of the NOTICE above; `over_cap` / `noticed` flags): WebFetch and
 Bash are high-volume tools, which is why that row needs a retrieval verb beside the URL.
 
-FALSE-POSITIVE LOG: none observed yet (born 2026-09-11). Loosening trigger: 3
-observed misfires on distinct hosts → re-derive the row, never widen the hook.
+FALSE-POSITIVE LOG: Loosening trigger: 3 observed misfires on distinct hosts → re-derive the row,
+never widen the hook.
+  2026-11-07 (ts 1794025428): an `echo` of a test payload into a shipped copy of this hook, denied
+    for the address in the payload. 2026-12-22 (ts 1797945975, receipt b814f4): `holdings.py have
+    <address>`, a comparison with local records. Both CLEARED 2026-12-24 by user ruling (sheet item
+    N5), those two statements only: `judged_text`; controls P-*.
+  2026-12-07 (ts 1796657065): the user's own account page on a documentation host, in the user's
+    Chrome. NOT CLEARED: a policy row is the user's to edit.
 BYPASS LOG: 2026-09-11 QA F-1 — a trailing-dot host (`ieeexplore.ieee.org.`) fell
 through to unlisted; fixed the same day (host canonicalised, D-17/D-18).
 
@@ -125,7 +138,8 @@ policy, R-* telemetry rows, L-* the live policy's own banned rows, N-* the unlis
 retrieval notice (fires on the 2nd call in a session, once; not for WebFetch, a verb-less
 command or another session; never denies), O-* the owner_tool route (deny names it as item 0;
 the allow notice once per session and row, only with a retrieval verb on the shell; a deny
-in the same call leaves its budget unspent). Known edge: the verb is judged on the whole
+in the same call leaves its budget unspent), K-* the cited page (exact address, terms basis, no login; each condition
+removed must deny again). Known edge: the verb is judged on the whole
 command, so a quote beside an unrelated `requests`/`curl` still spends the owner budget.
 `owner_tool` is printed uncut (a cut could split a quoted command path).
 review-when: a new browser MCP server is registered (its navigate tool needs a
@@ -152,6 +166,11 @@ except Exception:  # imported by path from outside hooks/ (a tool, a test)
             with open(path, "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(text if text.endswith("\n") else text + "\n")
 
+try:
+    from _lib.shellwords import bare, only_known, split_outside_quotes
+except Exception:           # without it the whole command is judged, as before 2026-12-24
+    def only_known(cmd, more=()): return False
+
 try:                        # notice budget (WC-11b); fail-open: a broken budget never hides a notice
     from notice_budget import allow as notice_allowed
 except Exception:
@@ -177,12 +196,52 @@ SESSION_CAP_MAX = 2
 BROWSER_SURFACES = {"browser_headless", "browser_user"}
 URL_RE = re.compile(r"https?://([A-Za-z0-9.\-]+(?::\d+)?)", re.I)
 MAX_URL_CHARS = 500
+PLAIN_URL = re.compile(r"https://([A-Za-z0-9.\-]+)([/?][^\s\\]*)?")
+SOURCE_URL = re.compile(r"""^[ \t]*(?:-[ \t]+)?url:[ \t]*(?:"([^"\s]+)"|'((?:[^'\s]|'')+)'|([^\s"'][^\s]*))[ \t]*(?:[ \t]#.*)?$""", re.M)
+NO_LOGIN_BROWSER = "mcp__playwright-headless__"  # --isolated; the in-app pane keeps sign-ins (review 2026-12-24)
 # A shell command is a RETRIEVAL (not a git remote, not prose) when it carries one of these verbs next to
 # a URL literal. A guess at the shape of "a script that fetches": a fetcher kept in a FILE shows no verb
 # and no literal on the command line, so it is invisible here (reported 2026-11-03).
-RETRIEVAL_RE = re.compile(r"\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urlopen|urllib|requests|httpx|aiohttp)\b", re.I)
+RETRIEVAL_RE = re.compile(r"\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urlopen|urllib|requests|httpx|aiohttp|"
+                          r"fetch-route[\\/]+fetch\.py)\b", re.I)
 UNLISTED_SCRIPT = "unlisted_script"        # nav-log decision of a counted retrieval to an unlisted host
 REPO_POSIX = Path(__file__).resolve().parents[1].as_posix()
+
+
+# PRINTED OR LOOKED UP, NOT FETCHED (user ruling 2026-12-24, sheet item N5): the two statements whose
+# addresses are not judged. Everything else in the command is. A closed form: words without a
+# substitution, output to the terminal, to /dev/null or through a filter that starts no program.
+_WORDS = r"""(?:'[^']*'|"(?:[^"\\$`]|\\.|\$(?!\())*"|\$(?!\()|\\[^'"\n]|[^\s'"`$|;&<>()\\]|[ \t])*"""
+_QUIET = r"(?:[ \t]*(?:2>&1|\d?>[ \t]*/dev/null))*[ \t]*"
+_PYTHON = (r"(?:[A-Za-z_]\w*=(?:\"[^\"`$]*(?:\$\w+[^\"`$]*)?\"|[^\s'\"`$|;&<>()]*)[ \t]+)*(?:time[ \t]+)?"
+           r"python3?(?:\.exe)?[ \t]+(?:-X[ \t]+\w+[ \t]+|-[A-Zbdqsuv]+[ \t]+)*[\"']?(?:[^\s'\"|;&<>()`]*[/\\])?")
+_LEAD = r"\s*(?:(?:do|then|else)[ \t]+)?"
+_FILTERS = r"(?:\|[ \t]*(?:head|tail|grep|wc|cat|jq)(?![\w-])" + _WORDS + _QUIET + r")*\s*"
+# `echo`/`printf`, also into a copy of a guard under test (its payload names an address)
+PRINTED = re.compile(_LEAD + r"(?:echo|printf(?![ \t]+[\"'\\]*-))(?=[ \t])" + _WORDS + _QUIET
+                     + r"(?:\|[ \t]*" + _PYTHON + r"hooks[/\\]\w+_guard\.py[\"']?" + _WORDS + _QUIET + r")?" + _FILTERS)
+# `holdings.py have <address>`: compares it with the library's own records, makes no request
+LOOKED_UP = re.compile(_LEAD + _PYTHON + r"(?<![\w-])holdings\.py[\"']?[ \t]+have(?=[ \t])" + _WORDS + _QUIET + _FILTERS)
+# what carries a printed address on to another program: a group, a heredoc, output behind a whole loop;
+# and the shell's own record of the last words, which works inside quotes too
+_CARRIED_ON = re.compile(r"[(){}<]|\b(?:done|fi|esac)\b(?!\s*(?:[;\n]|&&|$))|![$!]")
+_LAST_WORDS = re.compile(r"\$\{?_\b|\$[$^]|BASH_COMMAND")
+
+
+def judged_text(tool: str, cmd: str) -> str:
+    """The command without the statements that only print an address or look it up locally.
+
+    Only when the WHOLE command is plain: every program in it is one that shellwords.only_known()
+    recognises (no fetcher among them, no shell) and nothing in it carries output on. A `$(...)` with
+    no address in it is a plain word; a comment (its quote marks would split the text wrongly) and a
+    continued line are not plain. Any other command is judged in full, as before 2026-12-24."""
+    if not only_known(cmd, ("cp",)):
+        return cmd
+    text = re.sub(r"\$\([^()]*\)", lambda m: "(" if "://" in m[0] else "Q", bare(cmd, comment="<"))
+    if _CARRIED_ON.search(text) or _LAST_WORDS.search(cmd) or "\\\n" in cmd:
+        return cmd
+    return "\n".join("" if LOOKED_UP.fullmatch(piece) or (tool == "Bash" and PRINTED.fullmatch(piece)) else piece
+                     for piece in split_outside_quotes(cmd, ("&&", "||", ";", "\n")))
 
 
 def surface_for(tool: str) -> str:
@@ -208,6 +267,12 @@ def host_of(url: str) -> str:
         return (urlsplit(raw).hostname or "").lower().strip(".")
     except Exception:
         return ""
+
+
+def browser_host_of(url: str) -> str:
+    """The host a browser goes to. It reads a backslash as a slash, so https://a\\@b/ goes to a; curl and Python
+    go to b (both measured 2026-12-24), so `host_of` stays as it is for its other callers (fetch-route)."""
+    return host_of((url or "").replace("\\", "/"))
 
 
 def load_policy():
@@ -255,6 +320,46 @@ def judge(host: str, surface: str, policy: dict):
     if surface not in surfaces:
         return "deny", row, f"class {cls} grants {surfaces or 'no surface'}, not {surface}"
     return "allow", row, ""
+
+
+def cited_urls(note: Path) -> set:
+    """The addresses in a note's front-matter `sources:` list; empty when there is none to read."""
+    try:
+        text = note.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    except Exception:
+        return set()
+    head = text.split("\n---", 1)[0] if re.match(r"---[ \t]*\n", text) else ""
+    block = re.search(r"^sources:[ \t]*\n((?:[ \t-].*\n?|\n)*)", head + "\n", re.M)
+    found = SOURCE_URL.finditer(block[1]) if block else ()
+    return {same_page(m[1] or (m[2] or "").replace("''", "'") or m[3]) for m in found} - {""}
+
+
+def same_page(url: str) -> str:
+    """A plain https address without its section, for comparing a page with its citation; "" for any other
+    form (http, a port, a user name, a backslash: a browser may read a different host there than Python does)."""
+    m = PLAIN_URL.fullmatch((url or "").strip().split("#", 1)[0])
+    return ("https://" + m[1].lower() + (m[2] or "")).rstrip("/") if m else ""
+
+
+def cited_by(url: str, surface: str, row, policy: dict) -> str:
+    """The note that cites this page, when a picture of it may be taken (docstring, CITED PAGE); else ""."""
+    grant = policy.get("cited_capture")
+    basis = row.get("cited_capture") if isinstance(row, dict) else None
+    if (not isinstance(grant, dict) or surface != "browser_headless" or grant.get("surface") != surface
+            or str(row.get("class", "")) != "open" or not (isinstance(basis, str) and basis.strip())):
+        return ""
+    page, patterns = same_page(url), grant.get("notes")
+    if not isinstance(patterns, list) or host_of(page) != str(row.get("host", "")).strip().lower():
+        return ""                               # the row's own host only: a subdomain may have other terms
+    for pattern in patterns:
+        anchor = Path(str(pattern).split("*", 1)[0])
+        try:
+            for note in sorted(anchor.glob(str(pattern)[len(anchor.as_posix()):].lstrip("/"))):
+                if page in cited_urls(note):
+                    return note.parent.name
+        except Exception:
+            continue                            # an unreadable folder grants nothing
+    return ""
 
 
 def session_cap(row: dict):
@@ -439,7 +544,7 @@ def targets_of(tool: str, tool_input: dict):
     if tool in ("Bash", "PowerShell"):
         cmd = tool_input.get("command")
         if isinstance(cmd, str):
-            for m in URL_RE.finditer(cmd):
+            for m in URL_RE.finditer(judged_text(tool, cmd)):
                 out.append((m.group(0), "script"))
         return out
     if tool.endswith("__browser_batch"):
@@ -493,10 +598,19 @@ def main() -> None:
     if tool in ("Bash", "PowerShell") and isinstance(tool_input.get("command"), str):
         retrieval_shell = bool(RETRIEVAL_RE.search(tool_input["command"]))
     for url, surface in targets:
-        host = host_of(url)
+        host = host_of(url) if surface == "script" else browser_host_of(url)
         if not host or not surface:
             continue
         decision, row, why = judge(host, surface, policy)
+        note = ""
+        if decision == "deny" and tool.startswith(NO_LOGIN_BROWSER):
+            note = cited_by(url, surface, row, policy)
+        if note:
+            decision = "allow"
+        elif (decision == "deny" and surface in BROWSER_SURFACES and cast(dict, row).get("cited_capture")
+              and host == str(cast(dict, row).get("host", "")).strip().lower()):
+            why += ("; for one evidence picture the playwright-headless browser may open an address on this host that "
+                    "stands in the `sources:` of a site note, letter for letter, and this call is not that")
         if decision == "unlisted":
             if surface == "script" and retrieval_shell and session_id:
                 sid = str(session_id)[:64]
@@ -524,7 +638,8 @@ def main() -> None:
                        f"trigger for the host's bot challenge")
             else:
                 in_call[listed] = in_call.get(listed, 0) + 1
-        record(session_id, tool, url, host, surface, decision, row, loud=(decision == "deny"))
+        record(session_id, tool, url, host, surface, decision, row, loud=(decision == "deny"),
+               extra={"cited_by": note} if note else None)
         if decision == "deny":
             deny(deny_reason(tool, host, surface, row, why))
         # Keyed by the ROW's host (subdomains share one notice); a shell call counts only when it carries a

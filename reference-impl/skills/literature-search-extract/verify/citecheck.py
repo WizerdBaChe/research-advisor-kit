@@ -48,7 +48,8 @@ WHAT IT RULES ON, and only this (gate-severity-by-consumer, 2026-08-26):
     identifier does not resolve anywhere · resolved record contradicts the
     citation (surname, year ±1, title, a listed author, a venue with ZERO shared
     tokens) · cited work is RETRACTED and the row does not say so · a number in
-    the claim is absent from the span · support_span absent from the text ·
+    the claim is absent from the span · the span carries that number with another
+    unit of the same dimension (unitnorm.py) · support_span absent from the text ·
     source text has no manifest entry / sha256 differs / route hand_to_user ·
     access_route the policy refuses for that host · user_provided text in Mode 2
     · no locator · access tag above what was retrieved
@@ -60,17 +61,21 @@ WHAT IT RULES ON, and only this (gate-severity-by-consumer, 2026-08-26):
     (-> FAIL in Mode 2, no human downstream) · legacy run without a manifest
     (-> FAIL when run.json.created >= 2026-09-12) · missing expect_* on a
     [full] numeric row (-> FAIL under the same legacy trigger) · a published
-    version exists for a cited preprint · network down · [secondary] rows
+    version exists for a cited preprint · network down · [secondary] rows · a source
+    no registry holds (patent, standard, the page a text was read at) whose stored
+    text holds the span and has nothing against its origin (else FAIL) · a unit
+    that differs outside the span, or by a glyph a text layer is known to lose ·
+    a stored text that names neither the cited title nor its identifier
   NEVER RULES ON: whether the span, granted it exists, actually entails the
-    claim. That stays a human/model judgement and the ledger makes it auditable
-    by printing claim and span side by side.
+    claim. That is a reading: `supportcheck.py` hands claim and passage to a
+    reader who did not write the claim and records the verdict (2026-12-22).
 
 INPUT — an evidence ledger, JSONL, one load-bearing claim per line. Write it
 BEFORE running this (the gate must not be able to destroy what it rejects):
 
   {"claim_id": "C1",
    "claim": "Single-crystal Ag films reach L_spp = 200 um at 780 nm.",
-   "source_id": "10.1126/science.1174655",    # DOI | arXiv:2305.14627 | PMID:… | ISBN:…
+   "source_id": "10.1126/science.1174655",    # DOI | arXiv:2305.14627 | PMID:… ; else one of not_a_known_form()'s four
                                                # (v1's example carried 10.1021/nl803811g for "Nagpal 2009" — a real
                                                #  DOI that belongs to Zuloaga et al.; v2's own metadata check caught it)
    "cite_as": "Nagpal 2009",                   # what the deliverable prints
@@ -149,8 +154,9 @@ def ua_for(url: str) -> dict:
 # cutter have to fold text identically or the cutter removes what the gate then demands to
 # find. They used to be two implementations that measurably disagreed (see that module's
 # header). `norm` here is that module's function, not a copy of it.
-from spannorm import LIGATURES, norm, norm_with_map  # noqa: E402,F401  (re-exported: callers and evals import citecheck.norm)
+from spannorm import LIGATURES, for_numbers, norm, norm_with_map  # noqa: E402,F401  (re-exported: callers and evals import citecheck.norm)
 import pagestore  # noqa: E402  (page pointers: `textbook:<id>#p=N` / `pages:<pdf>#p=N`, see that module)
+import unitnorm  # noqa: E402  (number + unit pairs over a closed unit vocabulary)
 
 
 _DOC_NUMS: dict[str, list[str]] = {}
@@ -180,10 +186,16 @@ def _tokens(s: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9]+", norm(s)) if len(t) >= 2 and t not in VENUE_STOP}
 
 
+_DASH = re.compile(r"[\u2010-\u2015\u2212]")
+
+
 def title_match(expect: str, got: str) -> bool:
     """Containment of the shorter token set in the longer, >= 0.6 — undoes subtitles and punctuation, not wording."""
     if not (expect or "").strip() or not (got or "").strip():
         return True                      # nothing to compare is not a contradiction
+    # a registry prints U+2010 where the row has "-", and norm() folds only the second: one dash for both, never a space, which
+    # would let two titles meet on the halves of their compounds ("Silicon-Based Light-Emitting ..." / "GaN-Based Light-Emitting ...")
+    expect, got = _DASH.sub("-", expect), _DASH.sub("-", got)
     a, b = _tokens(expect), _tokens(got)
     if norm(expect) in norm(got) or norm(got) in norm(expect):
         return True
@@ -192,7 +204,14 @@ def title_match(expect: str, got: str) -> bool:
     return len(a & b) / min(len(a), len(b)) >= 0.6
 
 
-NUM_RE = re.compile(r"(?<![\w.])[-+−]?\d+(?:[.,]\d+)*(?:\s*[eE][-+]?\d+)?(?![\w.])")
+# the full stop that ends a sentence is no part of the number: "by a factor of 40." carries 40; nor is a unit set against it: "3.4nm" (2026-12-22)
+NUM_RE = re.compile(rf"(?<![\w.])[-+−]?\d+(?:[.,]\d+)*(?:\s*[eE][-+]?\d+)?(?:(?!\w|\.\w)|(?=(?:{unitnorm._ALT})(?![\w])))")
+# the exponent of a unit is no value: "cm^-3", "cm^{-3}", "cm-3" (the one of a power of ten, "10^20", is). Known units only; the
+# power of any other word is read and compared with its base (_power), so no list of further units has to be complete
+_EXPONENT = re.compile(rf"(?<![A-Za-zμΩ])(?P<u>{unitnorm._ALT})(?:\s?\^\s?(?:\{{\s?[-+−]?\s?\d+\s?\}}|[-+−]?\d+(?![\w]|\.\d))|[-−][1-4](?![\w]|\.\d))")
+_UNIT_NEXT = re.compile(rf"\s?({unitnorm._ALT})(?![A-Za-z])")
+_IN_A_QUANTITY = re.compile(rf"(?:\d|/|\bper|(?<![A-Za-zμΩ])(?:{unitnorm._ALT})(?:\^?\{{?[-−]?\d\}}?)?)\s?[·*⋅.]?\s?$")
+_NUMBER_BEFORE = re.compile(r"\d\s?$")
 # a single bare digit counts only when a unit-like token follows ("3 nm", "5 K", "2%"); "Fig. 3",
 # "Table 2", "3 devices" are structure or counts, not measured values (design §3.4; QA F-7)
 # numbers_in NFKC-folds its input, which turns the micro sign U+00B5 into Greek mu U+03BC -- a character
@@ -207,7 +226,7 @@ NUM_RE = re.compile(r"(?<![\w.])[-+−]?\d+(?:[.,]\d+)*(?:\s*[eE][-+]?\d+)?(?![\
 # "5 nm" against a span reading "5-10 nm" was reported as a number the source does not carry.
 # Measured on the real ledgers: 5 range occurrences in run l7, plus L7-C16, whose span spells the
 # range out as a list — that row is why the rule covers lists and not just ranges (2026-09-12).
-_CONNECTIVE = r"(?:[-–—−]|,|;|\bup\s+to\b|\bto\b|\band\b|\bor\b)"
+_CONNECTIVE = r"(?:[-–—−]|±|,|;|\bup\s+to\b|\bto\b|\band\b|\bor\b)"          # "5 ± 1 nm": the 5 is as measured as the 1
 # Possessive (*+, Python 3.11+): a long comma-separated run ("1, 2,3,4,5" in a book index) splits into
 # connectives and decimal commas in exponentially many ways, and the plain * backtracked through all of
 # them before failing — one index page held citecheck for minutes (2026-10-20, whole-document numeric
@@ -226,21 +245,80 @@ _NOT_A_UNIT = (r"(?!(?i:and|or|of|in|at|on|by|for|per|the|is|are|was|were|from|w
 UNIT_AFTER_RE = re.compile(r"\s*" + _MORE_NUMBERS +
                            r"\s*(?:%|°|(?:microns?|micrometres?|micrometers?|nanometres?|nanometers?"
                            r"|millimetres?|millimeters?|decibels?)(?![A-Za-z])"
-                           r"|" + _NOT_A_UNIT + r"[A-Za-zµμΩ]{1,4}(?![A-Za-z]))")
+                           r"|" + _NOT_A_UNIT + r"[A-Za-zµμΩ]{1,4}(?![A-Za-z])"
+                           rf"|[-\u2010\u2011](?:{unitnorm._ALT})(?![\w]))")            # "3-dB bandwidth", over the closed vocabulary only
+
+
+def _drop_exponent(m: re.Match) -> str:
+    """The unit without its exponent; the match unchanged where the digit is a value after all: the upper end of a range whose
+    ends differ in unit ("500 nm-2 um"), or a law in a quantity that shares a unit's letter ("scales as V^2")."""
+    u, src = m.group("u"), m.string
+    after = _UNIT_NEXT.match(src, m.end())
+    dim = unitnorm.DIM.get(unitnorm._CANON.get(u))
+    if ("^" not in m.group(0) and after and dim is not None and unitnorm.DIM.get(unitnorm._CANON.get(after.group(1))) == dim
+            and _NUMBER_BEFORE.search(src, max(0, m.start() - 3), m.start())):          # not "ps nm-1 km-1"
+        return m.group(0)
+    if len(u) == 1 and not _IN_A_QUANTITY.search(src, max(0, m.start() - 14), m.start()):
+        return m.group(0)
+    return u
+
+
+# "Fig. 2C" and "the 1990s" set a letter that is also a unit against a digit that is no value
+_LABEL_BEFORE = re.compile(r"\b(?:fig(?:ure)?|table|tab|eq|eqn|sec(?:tion)?|ref|panel|appendix)s?\.?\s?(?:\d\w?\s?(?:,|and|&|[-–])\s?)?$", re.I)
+_DECADE_BEFORE = re.compile(r"\b(?:the|early|mid|late|since)[\s-]$", re.I)
+
+
+def _is_label(src: str, m: re.Match) -> bool:
+    if not re.match(r"[A-Za-z](?!\w)", src[m.end():m.end() + 2]):       # one letter, or it is a unit: "step 10mV"
+        return False
+    if _LABEL_BEFORE.search(src, max(0, m.start() - 20), m.start()):
+        return True
+    return src[m.end()] == "s" and bool(re.fullmatch(r"(?:1[5-9]|20)\d0", m.group(0)) and _DECADE_BEFORE.search(src, max(0, m.start() - 7), m.start()))
+
+
+_BASE_BEFORE = re.compile(r"(?<![A-Za-zμΩ])([A-Za-zμΩ]{1,6})(?:\s?\^\s?\{?\s?|([-−]))$")
+
+
+def _numbers(text: str) -> list[tuple[str, str]]:
+    """(number, what it stands on): "" for a value; the word it is a power of ("g" in "mAh g^-1"; "g-" in "mAh g-1", which may
+    as well be a value: "sub-100 nm", "500 nm-2 um"); "0s" for a decade ("1990s")."""
+    out = []
+    src = _EXPONENT.sub(_drop_exponent, for_numbers(text))
+    for m in NUM_RE.finditer(src):
+        tok = m.group(0).replace(" ", "").replace("−", "-")
+        if _is_label(src, m) or re.fullmatch(r"\d", tok) and not UNIT_AFTER_RE.match(src, m.end()):
+            continue
+        # thousands separators: 1,000 -> 1000 ; keep 1.5, 0,5 and 0,697 (a decimal comma) intact
+        if unitnorm.THOUSANDS.fullmatch(tok):
+            tok = tok.replace(",", "")
+        base = _BASE_BEFORE.search(src, max(0, m.start() - 12), m.start())
+        on = base.group(1) + (base.group(2) or "") if base else ""
+        if not on and re.fullmatch(r"(?:1[5-9]|20)\d0", tok) and re.match(r"s(?!\w)", src[m.end():m.end() + 2]):
+            on = "0s"
+        out.append((tok, on))
+    return out
 
 
 def numbers_in(text: str) -> list[str]:
-    out = []
-    src = unicodedata.normalize("NFKC", text or "")
-    for m in NUM_RE.finditer(src):
-        tok = m.group(0).replace(" ", "").replace("−", "-")
-        if re.fullmatch(r"\d", tok) and not UNIT_AFTER_RE.match(src, m.end()):
-            continue
-        # thousands separators: 1,000 -> 1000 ; keep 1.5 and 0,5 (a decimal comma) intact
-        if re.fullmatch(r"[-+]?\d{1,3}(,\d{3})+(\.\d+)?", tok):
-            tok = tok.replace(",", "")
-        out.append(tok)
-    return out
+    return [tok for tok, _ in _numbers(text)]
+
+
+def _power(tok: str, on: str, text: str) -> bool | None:
+    """True when the text carries that power of that base in a spelling known here ("g^-1", "g-1", "g^{-1}", "/g", "per g"; "cd/m2" for
+    "cd m^-2"); False when it carries the base with another power; None when it shows no power of the base: another spelling
+    ("per gram", "ml" for "mL") or nothing at all, which only a reader can tell."""
+    if on[-1] in "-−":                                      # "mAh g-1": the sign stood between the word and the digit
+        on, tok = on[:-1], "-" + tok
+    names = unitnorm.UNITS[unitnorm._CANON[on]] if on in unitnorm._CANON else ("dec", "decade") if on in ("dec", "decade") else (on,)
+    base, minus = "(?:" + "|".join(map(re.escape, names)) + ")", "[-−–\u2010]"
+    under = rf"(?:/|\bper\b)\s?\(?(?:[A-Za-zμΩ]{{1,6}}\s?[·*⋅.]\s?)?{base}"
+    seen = {m.group(1) for m in re.finditer(rf"(?<![A-Za-zμΩ]){base}(?:\s?\^\s?\{{?\s?\+?)?(\d+(?:\.\d+)?)", text)}
+    seen |= {"-" + m.group(1) for m in re.finditer(rf"(?<![A-Za-zμΩ]){base}\s?\^?\s?\{{?\s?{minus}\s?(\d+(?:\.\d+)?)", text)}
+    seen |= {"-" + (m.group(1) or "1") for m in re.finditer(rf"{under}(?:\s?\^\s?\{{?\s?(\d+(?:\.\d+)?)|(?![A-Za-zμΩ0-9^]))", text)}
+    seen |= {"-" + m.group(1) for m in re.finditer(rf"{under}\s?(\d+(?:\.\d+)?)", text)}
+    if tok.startswith("-"):
+        seen = {n for n in seen if n.startswith("-")}       # "an area of 5 m2" says nothing of "cd m^-2"
+    return tok.lstrip("+") in seen or (False if seen else None)
 
 
 def _num_value(tok: str):
@@ -250,14 +328,16 @@ def _num_value(tok: str):
         return None
 
 
-def numeric_mismatch(claim: str, span: str, cite_as: str = "", span_nums: list[str] | None = None) -> list[str]:
+def numeric_mismatch(claim: str, span: str, cite_as: str = "", span_nums: list[str] | None = None, certain: bool = False) -> list[str]:
     """Numbers in the claim that the span does not carry (as the same string or the same value).
-    span_nums: numbers_in(span) already computed (a page pointer's whole document, cached per PDF)."""
+    span_nums: numbers_in(span) already computed (a page pointer's whole document, cached per PDF). A power counts as carried
+    when the span has it on the same base, a decade when the span names it: numbers_in reads either only in some spellings.
+    certain: without the powers ("g^-1", never "g-1") whose base the span shows with no power at all."""
     span_nums = numbers_in(span) if span_nums is None else span_nums
     span_vals = {v for v in (_num_value(t) for t in span_nums) if v is not None}
     cite_years = set(re.findall(r"\b(1[89]\d{2}|20\d{2})\b", cite_as or ""))
     missing = []
-    for tok in numbers_in(claim):
+    for tok, on in _numbers(claim):
         bare = tok.lstrip("+-")
         if bare in cite_years:
             continue                     # the citation year, not a measured value
@@ -267,6 +347,8 @@ def numeric_mismatch(claim: str, span: str, cite_as: str = "", span_nums: list[s
         v = _num_value(tok)
         if v is not None and v in span_vals:
             continue
+        if on == "0s" and re.search(rf"(?<![\w.]){tok}s(?!\w)", span) or on not in ("", "0s") and (_power(tok, on, for_numbers(span)) in ((True, None) if certain and on[-1] not in "-−" else (True,))):
+            continue
         missing.append(tok)
     return missing
 
@@ -274,7 +356,38 @@ def numeric_mismatch(claim: str, span: str, cite_as: str = "", span_nums: list[s
 # --------------------------------------------------------------------------
 # identifier resolution
 # --------------------------------------------------------------------------
+_ANSWERS: dict[str, tuple[int, str, dict]] = {}      # a hundred rows of one paper ask its registry once
+_BUSY: set[str] = set()                             # hosts that stayed busy through every pause: one try each from then on
+_PAUSES = (2.0, 6.0)
+
+
 def _get(url: str) -> tuple[int, str, dict]:
+    """One answer per address and process. "Busy" (429, 503) is asked again after a pause and never kept: it says
+    nothing about the paper, and read as "does not resolve" it refused rows whose DOI was right (2026-12-22)."""
+    if url in _ANSWERS:
+        return _ANSWERS[url]
+    host = urllib.parse.urlsplit(url).netloc
+    got = _ask(url)
+    for pause in () if host in _BUSY else _PAUSES:
+        if got[0] not in (429, 503):
+            break
+        asked = str(got[2].get("Retry-After") or got[2].get("retry-after") or "")
+        time.sleep(min(float(asked), 20.0) if asked.isascii() and asked.isdigit() else pause)
+        got = _ask(url)
+    if got[0] in (429, 503):
+        _BUSY.add(host)
+    elif got[0] in (200, 404):
+        _ANSWERS[url] = got
+        _BUSY.discard(host)
+    return got
+
+
+def _answered(status) -> bool:
+    """Did the registry rule on the id? 400, 404 and 410 say there is none; 0, 403, 429 and 5xx say nothing about it."""
+    return status in (200, 400, 404, 410)
+
+
+def _ask(url: str) -> tuple[int, str, dict]:
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=ua_for(url)),
                                     timeout=TIMEOUT) as r:
@@ -329,8 +442,12 @@ def _datacite(doi: str) -> dict:
             "doi": a.get("doi", "") or doi, "updated_by": [], "retraction_unchecked": True}
 
 
+_S2_STATUS = [200]                                   # of the last question put to Semantic Scholar
+
+
 def _s2(path: str) -> dict | None:
     status, body, _ = GET(f"{S2}/{path}")
+    _S2_STATUS[0] = status
     if status != 200:
         return None
     try:
@@ -377,7 +494,15 @@ def resolve(source_id: str) -> dict:
     if low.startswith("arxiv:") or re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", sid):
         aid = sid.split(":", 1)[1] if ":" in sid else sid
         status, body, _ = GET("https://export.arxiv.org/api/query?id_list=" + urllib.parse.quote(aid))
-        if status != 200 or "<entry>" not in body:
+        if status == 200 and "<feed" not in body:       # a maintenance page rules on nothing
+            status = 0
+        if status != 200:             # no answer is not "no such paper": ask DataCite, where arXiv registers every id
+            d = _datacite("10.48550/arXiv." + re.sub(r"v\d+$", "", aid))
+            if d["ok"]:               # still an arXiv preprint: the published-version check runs on it
+                return {**d, "kind": "preprint", "arxiv_id": aid}
+            # DataCite's 404 settles it only where arXiv itself refused the id: a new paper reaches DataCite later
+            return {"ok": False, "via": "arxiv", "status": status, "datacite_status": f"HTTP {d.get('status')}"}
+        if "<entry>" not in body:
             return {"ok": False, "via": "arxiv", "status": status}
         title = re.search(r"<entry>.*?<title>(.*?)</title>", body, re.S)
         year = re.search(r"<published>(\d{4})", body)
@@ -385,11 +510,13 @@ def resolve(source_id: str) -> dict:
         return {"ok": True, "via": "arxiv", "kind": "preprint", "arxiv_id": aid,
                 "title": re.sub(r"\s+", " ", title.group(1)).strip() if title else "",
                 "year": int(year.group(1)) if year else None,
-                "authors": [a.split()[-1] for a in authors if a.strip()], "venue": "arXiv", "doi": "",
+                # arXiv gives one display string, so the last word as surname is a guess ("Parvathi Nair S.", "R. Chembra
+                # Vasudevan"): the names go along whole, for _printed_as
+                "authors": [a.split()[-1] for a in authors if a.strip()], "venue": "arXiv", "doi": "", "names": authors,
                 "updated_by": []}
 
     if low.startswith("10.") or low.startswith("doi:"):
-        doi = sid.split(":", 1)[1] if low.startswith("doi:") else sid
+        doi = (sid.split(":", 1)[1] if low.startswith("doi:") else sid).strip()
         m = _crossref(doi)
         if not m["ok"]:
             if m.get("status") == 404:   # only a clean 404: an outage must not reroute
@@ -402,19 +529,22 @@ def resolve(source_id: str) -> dict:
         return m
 
     if low.startswith("pmid:"):
-        pmid = sid.split(":", 1)[1]
+        pmid = sid.split(":", 1)[1].strip()
         status, body, _ = GET("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
                               f"esummary.fcgi?db=pubmed&retmode=json&id={pmid}")
         if status != 200:
             return {"ok": False, "via": "pubmed", "status": status}
         try:
-            rec = json.loads(body)["result"][pmid]
+            result = json.loads(body)["result"]
         except Exception:                                   # noqa: BLE001
-            return {"ok": False, "via": "pubmed", "status": status}
+            return {"ok": False, "via": "pubmed", "status": 0}                 # a maintenance page rules on nothing
+        rec = result.get(pmid) or {}
+        if rec.get("error") or not rec.get("title"):    # an unknown number answers 200 with a record holding an "error" (asked 2026-12-22)
+            return {"ok": False, "via": "pubmed", "status": 404}
         yr = re.match(r"(\d{4})", rec.get("pubdate", "") or "")
         return {"ok": True, "via": "pubmed", "title": rec.get("title", ""),
                 "year": int(yr.group(1)) if yr else None,
-                "authors": [a.get("name", "").split()[0] for a in rec.get("authors", [])],
+                "authors": [a.get("name", "").rsplit(" ", 1)[0] for a in rec.get("authors", [])],        # "van der Waals J"
                 "venue": rec.get("fulljournalname") or rec.get("source") or "", "doi": "",
                 "updated_by": []}
 
@@ -425,8 +555,28 @@ def resolve(source_id: str) -> dict:
 # metadata comparison — flags CONTRADICTION only, never absence
 # --------------------------------------------------------------------------
 def _surname_in(surname: str, authors: list[str]) -> bool:
-    s = fold_marks(norm(surname))
-    return any(s and a and (s in fold_marks(norm(a)) or fold_marks(norm(a)) in s) for a in authors)
+    """One name holds the other as whole words ("Waals" / "van der Waals"), or they are one word written two ways ("OBrien" /
+    "O'Brien"). Letters inside a word are no match: "Li" is not "Liang"."""
+    def words(s: str) -> list[str]:
+        return re.findall(r"\w+", fold_marks(norm(s or "")))
+
+    def meet(a: list[str], b: list[str]) -> bool:
+        short, long = sorted((a, b), key=len)
+        return bool(short) and ("".join(a) == "".join(b) or any(long[i:i + len(short)] == short for i in range(len(long))))
+    return any(meet(words(surname), words(a)) for a in authors)
+
+
+def _printed_as(surname: str, names: list[str]) -> str:
+    """How a display name carries `surname`, for a record that does not mark it: "tail" (its last words: "van der Waals"),
+    "middle" (a word between: half of a double surname, or a middle given name), "" (not, or as the first word only)."""
+    want, how = fold_marks(norm(surname)).split(), ""
+    for n in names:
+        words = fold_marks(norm(n)).split()
+        if want and len(want) < len(words) and words[-len(want):] == want:
+            return "tail"
+        if any(words[i:i + len(want)] == want for i in range(1, len(words))):
+            how = "middle"
+    return how
 
 
 def _as_list(v) -> list:
@@ -444,8 +594,18 @@ def metadata_conflicts(row: dict, meta: dict) -> list[tuple[str, str]]:
     cite = (row.get("cite_as") or "").strip()
     surname = cite.split()[0] if cite else ""
     authors = [a for a in (meta.get("authors") or []) if a]
-    if surname and authors and not _surname_in(surname, authors):
-        out.append(("FAIL", f"cite_as names '{surname}' but the resolved record's authors are {authors[:4]}"))
+    names = meta.get("names") or []
+
+    def absent(name: str, field: str, shown: list[str]) -> None:
+        how = "" if _surname_in(name, authors) else _printed_as(name, names)
+        if how == "middle":
+            out.append(("WARN", f"{field} '{name}' stands inside a name the record prints whole ({names[:4]}) — a surname there, or "
+                                "a middle name? Check the paper's own author line"))
+        elif not how and not _surname_in(name, authors):
+            out.append(("FAIL", f"{field} '{name}' but the resolved record {shown}"))
+
+    if surname and authors:
+        absent(surname, "cite_as names", f"'s authors are {authors[:4]}")
 
     want = row.get("expect_year")
     if want is None:
@@ -461,8 +621,8 @@ def metadata_conflicts(row: dict, meta: dict) -> list[tuple[str, str]]:
                             "the half-real citation (right DOI, wrong paper) — the library guide p23"))
 
     for a in _as_list(row.get("expect_authors")):
-        if authors and not _surname_in(str(a), authors):
-            out.append(("FAIL", f"expect_authors lists '{a}' but the resolved record has {authors[:6]}"))
+        if authors:
+            absent(str(a), "expect_authors lists", f"has {authors[:6]}")
 
     ev = row.get("expect_venue")
     if ev and meta.get("venue"):
@@ -510,6 +670,50 @@ def run_created(base: Path) -> str | None:
         return None
 
 
+def _squash(s: str) -> str:
+    """Letters and digits only: "In-Situ 3D Nano-Printing" == "In situ 3D nanoprinting". For titles, never for spans."""
+    return re.sub(r"[\W_]+", "", norm(s or ""))
+
+
+HEAD = 5000        # characters. Over the 766 stored rows with a text (2026-12-22) this limit alone turned 2 from OK to WARN
+
+
+def text_identity(row: dict, meta: dict, text: str, entry: dict | None) -> tuple[str, str] | None:
+    """Is the stored text the paper the row names? The metadata check ties the identifier to the cited paper; this
+    one ties the TEXT to it. OK when the first HEAD characters print the title or the identifier, or the manifest entry
+    carries the identifier; WARN otherwise (an excerpt that starts after the title, a page about the paper, another
+    paper that lists it among its references: a script cannot tell which). None = not ruled on: no title to look for, or a source with
+    no DOI / arXiv id (a patent, a vendor page)."""
+    sid = re.sub(r"^(doi:|arxiv:)", "", str(row.get("source_id") or "").strip().lower())
+    titles = [t for t in (row.get("expect_title"), meta.get("title")) if _squash(t or "")]
+    if not titles or not re.match(r"10\.\d{4,9}/|\d{4}\.\d{4,5}", sid):
+        return None
+    head = text[:HEAD]
+    if any(_squash(t) in _squash(head) for t in titles):
+        return "OK", "the stored text opens with the cited paper's title"
+    if sid in head.lower() or sid in json.dumps(entry or {}, ensure_ascii=False).lower():
+        return "OK", "the opening of the stored text or its manifest entry carries the cited identifier"
+    if any(_squash(t) in _squash(text) for t in titles) or sid in text.lower():
+        return "WARN", (f"the cited title or {sid} appears in {Path(str(row.get('source_text'))).name} only after the first {HEAD:,} "
+                        "characters — a reference list or a listing page prints it too: confirm the text is the paper named")
+    kind = " (an excerpt: the title may have been cut)" if (entry or {}).get("retention_state") == "excerpt" else ""
+    return "WARN", (f"neither the title nor {sid} appears in {Path(str(row.get('source_text'))).name}{kind} — confirm the "
+                    f"text is the paper named, not a page about it (retrieved from {(entry or {}).get('url') or 'no URL on record'})")
+
+
+def opening_of(row: dict, text: str, base: Path) -> tuple[dict, str | None]:
+    """(the row as text_identity should name it, the text to look for the title in). The cited pages of a PDF rarely print
+    the title, so a `pages:` row is asked through page 1 of the same PDF. A `textbook:` row is not asked: which book it is
+    was settled when the book was admitted (pagestore), and its page 1 is a cover."""
+    ref = str(row.get("source_text") or "")
+    if not pagestore.is_pointer(ref):
+        return row, text
+    if not ref.startswith("pages:"):
+        return row, None
+    first = {**row, "source_text": re.sub(r"#p=[\d-]+$", "#p=1", ref)}
+    return first, pagestore.resolve(first["source_text"], base, row.get("pdf_sha256")).text
+
+
 def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -526,16 +730,89 @@ def _sha_lf(p: Path) -> str:
 
 
 # --------------------------------------------------------------------------
+# identifiers no registry here holds: the forms that are admitted, and nothing else
+# --------------------------------------------------------------------------
+_PATENT_ID = re.compile(r"(?:patent:\s*)?(?:(?:US|EP|WO|JP|CN|KR|DE|GB|TW|FR|CA|AU)[ -]?\d{4}/?\d{2,8}|US[ -]?(?:RE|PP|D|H)\d{4,7}|TW[ -]?[IMD]\d{6})[ -]?(?:[A-Z]\d?)?", re.I)
+# each body's own way of writing a designation, with its capitals: "IEEE JSTQE 2019", "SEMI 2023" and "en 1" are none. A body
+# that is not here is cited by the address of the page or file its text was read from.
+_PART = r"(?:-\d{1,4}){0,3}(?::\d{4})?"
+_STANDARD_ID = re.compile("|".join((
+    rf"(?:(?:ANSI|BS|DIN|NF|JIS)[ /])?(?:EN )?(?:ISO|IEC|CISPR|ISO/IEC|IEC/IEEE|ISO/IEC/IEEE|ISO/ASTM)(?:[ /](?:TS|TR|PAS|Guide))? ?\d{{1,6}}{_PART}",
+    rf"(?:BS |DIN |NF )?EN \d{{2,6}}{_PART}", rf"(?:BS|DIN) \d{{3,6}}{_PART}", rf"JIS [A-Z] ?\d{{4}}{_PART}",
+    r"(?:ANSI/)?IEEE (?:Std\.? (?:P|C)?\d{2,5}|P\d{3,5}|C\d{2}|\d{3,5}(?=[.-]\d))(?:\.\d{1,3}[a-z]{0,3})*(?:-\d{4})?",
+    r"ITU-[TR] (?:Rec\.? )?[A-Z]{1,2}\.\d{1,4}(?:\.(?:\d{1,3}|[A-Z]\d?))*(?: \(\d\d/\d{4}\))?",
+    r"ASTM [A-G]\d{1,4}M?(?:/[A-G]\d{1,4}M?)?(?:-\d{2}[a-z]?)?(?:\(\d{4}\))?", r"SEMI [A-Z]{1,3}\d{1,3}(?:[.-]\d{1,4})*",
+    r"(?:JEDEC )?JE(?:SD|P)-?\d{1,3}[A-Z]?(?:-[A-Z]?\d{1,4}[A-Z]{0,2})?", r"(?:ANSI/)?(?:TIA|EIA)(?:/(?:TIA|EIA|ECA))?-\d{2,4}(?:[.-][A-Z0-9]{1,5})*",
+    r"(?:Telcordia )?GR-\d{1,4}(?:-(?:CORE|ILR|IMD))?", r"MIL-(?:STD|PRF|DTL|HDBK|SPEC|[A-Z])-\d{2,6}[A-Z]{0,2}(?:/\d{1,3})?",
+    r"OIF-[A-Za-z0-9.-]{2,60}-\d{1,2}\.\d{1,2}", r"IPC-(?:[A-Z]{1,4}-)?\d{3,4}[A-Z]?(?:-\d{1,3})?", r"RFC ?\d{3,5}")))
+_REGISTRY_ID = re.compile(r"10\.\d{4,9}(?:/|%2f)\S+|arxiv\D{0,12}\d{4}\.\d{4,5}|pmid\D{0,3}\d+"
+                          r"|(?<=/)\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}(?:v\d+)?(?![\w.]*\d)", re.I)     # the last: an arXiv number in any other site's link
+_PAPER_HOSTS = ("doi.org", "arxiv.org", "ncbi.nlm.nih.gov", "semanticscholar.org", "patents.google.com")     # + the policy's publishers
+_PAPER_CLASSES = ("agent_banned", "landing_page", "institutional_only", "metadata_api")
+_NO_PAPERS = ("aws.amazon.com", "builder.aws.com", "www.iso.org")       # in those classes for their terms, not for holding papers
+
+
+def _is_paper_host(host: str, policy: dict | None) -> bool:
+    """Known from the lists only. A paper site on neither list passes as a page, with the WARN that names no registry was asked:
+    which site is a publisher is not something this gate can determine."""
+    pol = policy or (access_policy.load() if access_policy else None) or {}
+    known = {*_PAPER_HOSTS, *pol.get("unmeasured_publisher_hosts", []),
+             *(h["host"] for h in pol.get("hosts", []) if h.get("class") in _PAPER_CLASSES)} - {*_NO_PAPERS}
+    return any(host == k.removeprefix("www.") or not k.startswith("www.") and host.endswith("." + k) for k in known)
+
+
+def _address(url: str) -> tuple[str, str]:
+    """(host, path) to compare two addresses by; ("", …) when it is none. An address may lack its scheme: `paste --origin nature.com/…`."""
+    try:
+        p = urllib.parse.urlsplit(url.strip() if "://" in url else "https://" + url.strip())
+        host = (p.hostname or "").strip(".").removeprefix("www.")
+    except ValueError:                                      # "https://vendor.example]"
+        return "", url
+    if not re.fullmatch(r"[\w-]+(?:\.[\w-]+)+", host):      # "a passage from a colleague"
+        return "", url
+    return host, urllib.parse.unquote(p.path).rstrip("/") + (f"?{p.query}" if p.query else "")
+
+
+def not_a_known_form(sid: str, entry: dict | None, policy: dict | None) -> str:
+    """"" for a patent number, a standard's designation, the address the stored text was read at, or an `unresolved:` source whose
+    retrieval record holds such an address; else what is wrong with it. An allowlist: a paper written in a form this gate does
+    not look up would otherwise pass without its title, authors and retraction ever being asked for (review 2026-12-22). For
+    every form, a text READ on a publisher's page is refused, whatever the row calls it. `entry` None: a legacy run without a
+    manifest, where there is no record to compare with."""
+    sid = sid.strip()
+    if m := _REGISTRY_ID.search(sid):
+        return f"holds the registry id {m.group(0)!r} in a form this gate does not read — write it as 10.… / arXiv:… / pmid:… so that it is looked up"
+    read_at = [u for u in ((entry or {}).get(k) for k in ("requested_url", "url", "origin_url")) if u and _address(str(u))[0]]
+    patent = _PATENT_ID.fullmatch(sid.replace(",", ""))
+    page = re.sub(r"^url:\s*", "", sid, flags=re.I)
+    if patent or _STANDARD_ID.fullmatch(sid):
+        hosts = [_address(u)[0] for u in read_at]
+    elif re.match(r"https?://", page, re.I):
+        if not _address(page)[0]:
+            return "not a web address"
+        if entry is not None and _address(page) not in map(_address, read_at):
+            return f"the stored text was read at {read_at[-1]}, another address" if read_at else "the retrieval record of the stored text holds no address to compare with"
+        hosts = [_address(u)[0] for u in (page, *read_at)]
+    elif sid.lower().startswith("unresolved:") and read_at:
+        hosts = [_address(u)[0] for u in read_at]
+    else:
+        return ("no form this gate knows: a DOI, arXiv or PubMed id, a patent number, a standard's designation, the page's address "
+                "(url:https://…), or unresolved:… with the page's address in the manifest")
+    for host in hosts:
+        if _is_paper_host(host, policy) and not (patent and host == "patents.google.com"):
+            return f"the text was read at {host}, where papers and patents carry an id of their own — cite that id, so that it is looked up"
+    return ""
+
+
+# --------------------------------------------------------------------------
 # the checks
 # --------------------------------------------------------------------------
 def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = None,
               mode: int = 1, created: str | None = None, policy: dict | None = None,
               today: dt.date | None = None) -> list[tuple[str, str, str]]:
     out: list[tuple[str, str, str]] = []
-    try:
-        mode = int(mode)                 # a caller passing "2" gets Mode 2, not silently Mode 1 (QA F-15)
-    except (TypeError, ValueError):
-        mode = 1
+    digit = re.search(r"\d", str(mode))
+    mode = int(digit.group()) if digit else 1       # "2" or "Mode 2" is Mode 2, not silently Mode 1 (QA F-15)
     tag = (row.get("access_tag") or "").strip().lower()
     today = today or dt.date.today()
     legacy = not created or created[:10] < LEGACY_CUTOFF
@@ -552,28 +829,36 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
     # ---- identifier + metadata + retraction ---------------------------------
     sid = row.get("source_id")
     meta: dict = {}
+    no_registry = False
     if not sid:
         out.append(("identifier", "FAIL", "no source_id"))
     elif offline:
         out.append(("identifier", "WARN", "--offline: resolution skipped"))
     else:
         meta = resolve(sid)
-        if not meta.get("ok") and str(sid).lower().lstrip("doi:").startswith("10."):
+        if not meta.get("ok") and (as_doi := re.match(r"\s*(?:doi:\s*)?(10\..*\S)", str(sid), re.I)):
             # "do not rely on the DOI alone" (the library guide p24): a real, recent article can
             # show DOI NOT FOUND while the indexers already carry it.
-            doi = str(sid).split(":", 1)[1] if str(sid).lower().startswith("doi:") else str(sid)
+            doi = as_doi.group(1)
             # what was actually asked, read from the failed record BEFORE meta is replaced by S2's
             if meta.get("via") == "arxiv":   # a 10.48550/arXiv.* DOI goes to the arXiv API only
-                tried = f"arXiv (HTTP {meta.get('status')})"
-                unsure = meta.get("status") != 200
+                tried = f"arXiv (HTTP {meta.get('status')})" + (f", DataCite ({meta['datacite_status']})" if meta.get("datacite_status") else "")
+                unsure = not _answered(meta.get("status"))
             else:
                 dc = meta.get("datacite_status", "not queried")
                 tried = f"Crossref/doi.org (HTTP {meta.get('status', 404)}), DataCite ({dc})"
                 unsure = dc != "HTTP 404"
-            retry = ("; a resolver gave no clean 404 (unreachable, rate-limited or unparseable): re-run before "
-                     "concluding" if unsure else "")
-            alt = s2_by_id(f"DOI:{doi}") or (s2_by_title(row["expect_title"]) if row.get("expect_title") else None)
-            if alt:
+            alt = s2_by_id(f"DOI:{doi}")
+            quiet = not alt and not _answered(_S2_STATUS[0])
+            if not alt and row.get("expect_title"):
+                alt = s2_by_title(row["expect_title"])
+                quiet = quiet or not alt and not _answered(_S2_STATUS[0])
+            if unsure or quiet:                     # nobody ruled on the DOI: no word about it being wrong
+                out.append(("identifier", "FAIL",
+                            f"{sid}: no clean answer from {tried}" + (f", Semantic Scholar (HTTP {_S2_STATUS[0]})" if quiet else "")
+                            + (f"; Semantic Scholar carries {alt['title'][:48]!r} ({alt.get('year')})" if alt else "")
+                            + " — not confirmed, and not shown to be wrong: re-run before concluding"))
+            elif alt:
                 same = norm(alt.get("doi") or "") == norm(doi)
                 old = alt.get("year") and int(alt["year"]) < today.year - 1
                 if same and not old:
@@ -594,8 +879,14 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
             else:
                 out.append(("identifier", "FAIL",
                             f"{sid} did not resolve via {tried} nor via Semantic Scholar — "
-                            "an identifier that does not resolve must not appear in a deliverable (SKILL.md failure mode #1)"
-                            + retry))
+                            "an identifier that does not resolve must not appear in a deliverable (SKILL.md failure mode #1)"))
+        elif not meta.get("ok") and meta.get("via") == "unsupported":
+            no_registry = True                                  # ruled at the end, on the stored text
+        elif not meta.get("ok") and not _answered(meta.get("status")):
+            out.append(("identifier", "FAIL",
+                        f"{sid}: {meta.get('via')} gave no answer (HTTP {meta.get('status')}"
+                        + (f"; DataCite {meta['datacite_status']}" if meta.get("datacite_status") else "")
+                        + ") — not confirmed, and not shown to be wrong: re-run before concluding"))
         elif not meta.get("ok"):
             out.append(("identifier", "FAIL",
                         f"{sid} did not resolve via {meta.get('via')} — an identifier that does not resolve "
@@ -633,6 +924,9 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                 if pub and pub.get("doi") and not pub["doi"].lower().startswith("10.48550/"):   # arXiv's own DOI
                     out.append(("preprint", "WARN", f"a published version exists (DOI {pub['doi']}) — cite it and re-check "
                                                     "the number there (rubric §2)"))
+                elif not pub and not _answered(_S2_STATUS[0]):      # silence is not "no published version"
+                    out.append(("preprint", "WARN", f"Semantic Scholar gave no answer (HTTP {_S2_STATUS[0]}) — whether a "
+                                                    "published version exists was not checked"))
             if tag == "full" and numbers_in(claim) and not (row.get("expect_title") or row.get("expect_authors")):
                 out.append(("metadata", "FAIL" if not legacy else "WARN",
                             "a [full] numeric row carries no expect_title / expect_authors — the half-real citation "
@@ -725,13 +1019,17 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
             # Not in the span: settle it against the WHOLE retrieved text before ruling. Absent from
             # both is a transcription the source never carried (closed -> FAIL); present elsewhere in
             # the text is a span that stopped short (open -> WARN, promotion: extend the span).
-            in_text = (numeric_mismatch(claim, "", row.get("cite_as") or "", span_nums=settle_nums)
-                       if settle_nums is not None else numeric_mismatch(claim, text, row.get("cite_as") or "")) if text else None
+            whole = (pagestore.document_text(pres) or "" if settle_nums is not None else text) if text else None
+            in_text, closed = (numeric_mismatch(claim, whole, row.get("cite_as") or "", span_nums=settle_nums, certain=c)
+                               for c in (False, True)) if text else (None, None)
             if text is None:
                 out.append(("numeric", "WARN", f"numbers {missing} are not in the span and no source text is stored "
                                                "to settle them — store the text, then re-run"))
+            elif in_text and not closed:
+                out.append(("numeric", "WARN", f"the powers {in_text} in the claim are not in the text in a spelling the gate "
+                                               "knows — compare by eye, and write the unit as the source does"))
             elif in_text:
-                out.append(("numeric", "FAIL", f"numbers {in_text} appear in the claim but nowhere in the retrieved "
+                out.append(("numeric", "FAIL", f"numbers {closed} appear in the claim but nowhere in the retrieved "
                                                "text — a transcription the source does not carry (the library guide p20: AI "
                                                "is insensitive to numbers). Mark `derived: true` only if it was computed"))
             else:
@@ -740,6 +1038,28 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                                                "found elsewhere in the text is a screen, not a proof)"))
         elif numbers_in(claim):
             out.append(("numeric", "OK", f"every number in the claim is in the span ({numbers_in(claim)})"))
+
+        # units: the number is right and the unit beside it is not (unitnorm.py, closed vocabulary)
+        in_span = unitnorm.unit_mismatch(claim, span, text or "")
+        for grade, mine, theirs in in_span:
+            if grade == "conflict" and not derived:
+                out.append(("unit", "FAIL", f"the claim says {mine}, the support span says {theirs} — same number, another "
+                                            "unit of the same dimension; correct the claim from the source"))
+            else:
+                out.append(("unit", "WARN", f"the claim says {mine}, the support span says {theirs} — read it at the "
+                                            "locator: a lost mu or Omega, dB for dBm, a step in K or °C, a dropped 'per length', or two "
+                                            "quantities with one number (then the span must carry the claim's own)"))
+        if text is not None and not in_span:
+            # Outside the span a shared number may belong to a table whose unit sits in its header: forwarded, never ruled on
+            for _, mine, theirs in unitnorm.unit_mismatch(claim, text):
+                out.append(("unit", "WARN", f"the claim says {mine}; the retrieved text carries that number only as {theirs} "
+                                            "— read it at the locator (promotion: the span itself carries the other unit)"))
+
+    if text is not None:
+        about, opening = opening_of(row, text, base)
+        verdict = text_identity(about, meta, opening, manifest_entry(manifest, ref)) if opening else None
+        if verdict:
+            out.append(("text_identity", *verdict))
 
     # ---- provenance: where did sources/<name>.txt come from? -----------------
     route = (row.get("access_route") or "").strip().lower()
@@ -864,7 +1184,30 @@ def check_row(row: dict, base: Path, offline: bool, *, manifest: dict | None = N
                                                         f"{why[:110]}"))
                 else:
                     out.append(("access_route", "OK", f"{route} on {host}: {rowp.get('class')} row"))
+    if no_registry:
+        # What stands behind such an id is the stored text, holding the span, with nothing said against its origin: the
+        # provenance and access_route checks rule on that (a legacy run without a manifest is a WARN there, so no FAIL here).
+        seen = {c: [v for k, v, _ in out if k == c] for c in ("provenance", "support", "access_route")}
+        record = manifest_entry(manifest, ref) if ref else None
+        if why := not_a_known_form(str(sid), {} if record is None and pagestore.is_pointer(ref) else record, policy):
+            out.insert(0, ("identifier", "FAIL", f"{sid}: {why}"))
+        elif seen["provenance"] and "OK" in seen["support"] and not any("FAIL" in v for v in seen.values()):
+            out.insert(0, ("identifier", "WARN", f"{sid} is in no registry this gate can ask, so its author, title, year, venue and any "
+                                                 "retraction are unchecked; the stored text is its evidence — open the source once "
+                                                 "before relying on it, and if it is a paper cite its DOI"))
+        else:
+            out.insert(0, ("identifier", "FAIL", f"{sid} is in no registry this gate can ask, and no stored text of undisputed origin that "
+                                                 "holds the span stands behind it — an identifier nobody can check must not appear in "
+                                                 "a deliverable (SKILL.md failure mode #1)"))
     return out
+
+
+def checks_of(row: dict, *args, **kw) -> list[tuple[str, str, str]]:
+    """check_row() for a ledger line: a field of a type nobody expected fails its own row, never the whole run."""
+    try:
+        return check_row(row, *args, **kw)
+    except Exception as exc:                                # noqa: BLE001
+        return [("row", "FAIL", f"the gate could not read this row ({type(exc).__name__}: {exc}) — a claim it never checked")]
 
 
 # --------------------------------------------------------------------------
@@ -955,6 +1298,14 @@ def retraction_sweep(path: Path, pace: float = 1.0) -> int:
 # --------------------------------------------------------------------------
 def _stub_get(url: str) -> tuple[int, str, dict]:
     u = urllib.parse.unquote(url)
+    if "export.arxiv.org" in u and ("2301.00503" in u or "2301.00504" in u):      # an arXiv outage; DataCite holds the first id only
+        return 429, "", {}
+    if "export.arxiv.org" in u and "2301.99999" in u:                             # an answer that holds no such paper
+        return 200, "<feed></feed>", {}
+    if "api.datacite.org/dois/10.48550/arxiv.2301.00503" in u.lower():
+        return 200, json.dumps({"data": {"attributes": {"doi": "10.48550/arxiv.2301.00503", "titles": [{"title": "Outage selftest paper"}],
+                                "publicationYear": 2023, "creators": [{"familyName": "Gao"}], "publisher": "arXiv",
+                                "types": {"resourceTypeGeneral": "Preprint"}}}}), {}
     if "export.arxiv.org" in u and "2305.14627" in u:
         return 200, ("<feed><entry><title>Enabling Large Language Models to Generate Text with Citations</title>"
                      "<published>2023-05-24T00:00:00Z</published><author><name>Tianyu Gao</name></author>"
@@ -978,6 +1329,15 @@ def _stub_get(url: str) -> tuple[int, str, dict]:
         return 404, "", {}
     if "api.crossref.org/works/10.5281/zenodo.0000503" in u:      # a Crossref outage, not a 404
         return 503, "", {}
+    if "api.crossref.org/works/10.9998/known-elsewhere" in u:      # the same, for a DOI Semantic Scholar carries
+        return 503, "", {}
+    if "semanticscholar.org/graph/v1/paper/DOI:10.9998/known-elsewhere" in u:
+        return 200, json.dumps({"title": "Known elsewhere", "year": 2009, "externalIds": {"DOI": "10.9998/known-elsewhere"},
+                                "authors": [{"name": "Ann Other"}]}), {}
+    if "api.datacite.org/dois/10.9999/datacite-busy" in u or "semanticscholar.org/graph/v1/paper/DOI:10.9999/s2-busy" in u:
+        return 429, "", {}
+    if "eutils.ncbi" in u:                                          # malformed or unknown ids are answers, an outage is none
+        return (400 if "id=12x" in u else 503), "", {}
     if "api.datacite.org/dois/10.48550/arxiv.2305.14627" in u.lower():
         return 200, json.dumps({"data": {"attributes": {"doi": "10.48550/arxiv.2305.14627",
                                 "titles": [{"title": "Enabling Large Language Models to Generate Text with Citations"}],
@@ -996,6 +1356,16 @@ def _stub_get(url: str) -> tuple[int, str, dict]:
         return 200, json.dumps({"data": [ojid]}), {}
     if "semanticscholar.org/graph/v1/paper/DOI:10.1109/OJID.2025.3592141" in u:
         return 200, json.dumps(ojid), {}
+    if "export.arxiv.org" in u and ("2301.00505" in u or "2301.00506" in u):
+        return 200, ("<feed><entry><title>Lookup selftest paper</title><published>2023-01-02T00:00:00Z</published>"
+                     "<author><name>Tianyu Gao</name></author></entry></feed>"), {}
+    if "semanticscholar.org/graph/v1/paper/arXiv:2301.00505" in u or "semanticscholar.org/graph/v1/paper/arXiv:2301.00506" in u:
+        return (429 if "00505" in u else 404), "", {}
+    if "semanticscholar.org/graph/v1/paper/arXiv:2301.00503" in u:
+        return 200, json.dumps({"title": "Outage selftest paper", "year": 2023, "externalIds": {"DOI": "10.1000/published"},
+                                "authors": [{"name": "Gao"}]}), {}
+    if "api.datacite.org/dois/10.48550/arxiv.2301.00504" in u.lower():        # both registries of the id are out
+        return 503, "", {}
     if "semanticscholar.org/graph/v1/paper/arXiv:2305.14627" in u:
         return 200, json.dumps({"title": "Enabling Large Language Models to Generate Text with Citations",
                                 "externalIds": {"DOI": "10.18653/v1/2023.emnlp-main.398"}, "year": 2023,
@@ -1048,6 +1418,10 @@ def selftest(tmp: Path, offline: bool = False) -> int:
     ]
 
     # ---- v2 cases -------------------------------------------------------------
+    review, titled = tmp / "review.txt", tmp / "titled.txt"
+    ref = "Ultrasmooth Patterned Metals for Plasmonics and Metamaterials. "
+    review.write_text(src.read_text(encoding="utf-8") + "filler. " * 700 + "[12] " + ref, encoding="utf-8")
+    titled.write_text(ref + src.read_text(encoding="utf-8"), encoding="utf-8")
     nagpal = {**clean, "claim_id": "N1", "source_id": "10.1126/science.1174655", "cite_as": "Nagpal 2009", "expect_year": 2009,
               "expect_title": "Ultrasmooth patterned metals for plasmonics and metamaterials",
               "expect_authors": ["Nagpal", "Lindquist", "Oh", "Norris"], "expect_venue": "Science"}
@@ -1057,7 +1431,7 @@ def selftest(tmp: Path, offline: bool = False) -> int:
             "expect_authors": ["Wakefield"], "derived": True}
     ojid_title = "Re-Presenting Immersive Theater Through Mobile XR Display: A Case Study"
     ojid = {**clean, "claim_id": "D1", "claim": "The case study used a mobile XR display.", "source_id": "10.1109/OJID.2025.3592141",
-            "cite_as": "Lau 2025", "expect_year": 2025, "expect_title": ojid_title, "expect_authors": ["Lau", "Wu"],
+            "cite_as": f"Lau {dt.date.today().year}", "expect_year": dt.date.today().year, "expect_title": ojid_title, "expect_authors": ["Lau", "Wu"],
             "support_span": "silver films"}
     v2_online = [
         ("must-PASS: full metadata (title, 4 authors, venue) matches the record", nagpal, False),
@@ -1094,6 +1468,21 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         ("must-FAIL: expect_authors as a bare string naming an author the record lacks (QA F-6)",
          {**nagpal, "expect_authors": "Smith"}, True),
         ("must-PASS: expect_authors as a bare string naming a real author", {**nagpal, "expect_authors": "Nagpal"}, False),
+        # units and text identity (2026-12-22): the number was compared, the unit beside it never was
+        ("must-FAIL: right number, wrong unit — claim 200 nm, span 200 um",
+         {**nagpal, "claim": "L_spp is 200 nm at 780 nm.", "_want_text": "the claim says 200 nm, the support span says 200 um"}, True),
+        ("must-PASS (WARN): 200 mm against 200 um is as often a lost mu as a wrong claim",
+         {**nagpal, "claim": "L_spp is 200 mm at 780 nm.", "_want_text": "a lost mu"}, False),
+        ("must-PASS (WARN): the claim names two quantities of one number and the span carries the other one",
+         {**nagpal, "claim": "A 200 nm layer on films with L_spp 200 um at 780 nm.", "_want_text": "two quantities with one number"}, False),
+        ("must-PASS (WARN): the unit differs outside the span only — forwarded, not ruled on",
+         {**nagpal, "claim": "Silver films at 780 um.", "support_span": "silver films", "_want_text": "only as 780 nm"}, False),
+        ("must-PASS (WARN): the stored text never names the cited paper",
+         {**nagpal, "_want_text": "confirm the text is the paper named"}, False),
+        ("must-PASS (WARN): the cited title stands only in the text's reference list — it may be another paper",
+         {**nagpal, "source_text": str(review), "_want_text": "only after the first 5,000 characters"}, False),
+        ("must-PASS: the text opens with the cited title",
+         {**nagpal, "source_text": str(titled), "_want_text": "opens with the cited paper's title"}, False),
     ]
     zen = {**clean, "claim_id": "Z1", "claim": "The dataset holds the selftest records.", "source_id": "10.5281/zenodo.3509134",
            "cite_as": "Selftest 2019", "expect_year": 2019, "expect_title": "DataCite selftest dataset",
@@ -1108,6 +1497,31 @@ def selftest(tmp: Path, offline: bool = False) -> int:
          {**zen, "_want_text": "carries no retraction"}, False),
         ("must-PASS (WARN): arXiv's own DOI form routes to the arXiv branch, so the published-version check runs",
          {**clean, "source_id": "10.48550/arXiv.2305.14627", "_want_text": "a published version exists"}, False),
+        ("must-PASS: the arXiv API gives no answer, DataCite holds the id",
+         {**clean, "source_id": "arXiv:2301.00503v2", "_want_text": "-> datacite: 'Outage selftest paper'"}, False),
+        ("must-FAIL: neither arXiv nor DataCite answers for the id — said as no answer, not as no such paper",
+         {**clean, "source_id": "arXiv:2301.00504", "_want_text": "arxiv gave no answer (HTTP 429; DataCite HTTP 503)"}, True),
+        ("must-FAIL: the same id as arXiv's own DOI — no answer there either",
+         {**clean, "source_id": "10.48550/arXiv.2301.00504", "_want_text": "no clean answer from arXiv (HTTP 429), DataCite (HTTP 503)"}, True),
+        ("must-PASS (WARN): an id taken from DataCite is still an arXiv preprint, so the published-version check runs",
+         {**clean, "source_id": "arXiv:2301.00503", "_want_text": "a published version exists (DOI 10.1000/published)"}, False),
+        ("must-PASS (WARN): Semantic Scholar is busy — the published-version check says it did not run",
+         {**clean, "source_id": "arXiv:2301.00505", "_want_text": "published version exists was not checked"}, False),
+        ("must-PASS: Semantic Scholar answers 404 — it holds no record, so there is nothing to say",
+         {**clean, "source_id": "arXiv:2301.00506", "_not_text": "was not checked"}, False),
+        ("must-FAIL: Crossref is out while Semantic Scholar carries an old record of the DOI — no verdict on the DOI",
+         {**clean, "source_id": "10.9998/known-elsewhere", "_want_text": "not shown to be wrong", "_not_text": "is a wrong DOI"}, True),
+        ("must-FAIL: Crossref 404, DataCite busy — no verdict on the DOI",
+         {**clean, "source_id": "10.9999/datacite-busy", "_want_text": "not shown to be wrong", "_not_text": "did not resolve"}, True),
+        ("must-FAIL: Crossref and DataCite 404, Semantic Scholar busy — no verdict on the DOI",
+         {**clean, "source_id": "10.9999/s2-busy", "_want_text": "Semantic Scholar (HTTP 429)", "_not_text": "did not resolve"}, True),
+        ("must-FAIL: a made-up DOI with a space after the prefix is answered 404 everywhere — it does not resolve",
+         {**clean, "source_id": "doi: 10.9999/fake", "_want_text": "did not resolve via Crossref", "_not_text": "not shown to be wrong"}, True),
+        ("must-FAIL: an id PubMed refuses as malformed is answered, one it does not answer for is not",
+         {**clean, "source_id": "pmid: 12x", "_want_text": "did not resolve via pubmed"}, True),
+        ("must-FAIL: PubMed out", {**clean, "source_id": "pmid:123", "_want_text": "pubmed gave no answer (HTTP 503)"}, True),
+        ("must-FAIL: arXiv answers and holds no such paper",
+         {**clean, "source_id": "arXiv:2301.99999", "_want_text": "did not resolve via arxiv"}, True),
         ("must-PASS (WARN): DOI not yet active, S2 confirms title + same DOI (the library guide p24)",
          {**ojid, "_want_text": "DataCite (HTTP 404)"}, False),
         ("must-FAIL: DOI not active and the confirmed record carries a DIFFERENT DOI",
@@ -1155,7 +1569,18 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         "crlf_edited": {"file": "sources/crlf_edited.txt", "route": "script", "host": "open.example", "http_status": 200,
                         "sha256_file": hashlib.sha256(lf_body.encode("utf-8")).hexdigest()},
         "refused": {"file": "sources/refused.txt", "route": "hand_to_user", "host": "banned.example", "reason": "agent_banned"},
+        "page": {"file": "sources/page.txt", "route": "script", "host": "open.example", "http_status": 200,
+                 "url": "https://open.example/data/sheet.pdf", "sha256_file": _sha(good_txt)},
+        "article": {"file": "sources/article.txt", "route": "script", "host": "www.publisher.example", "http_status": 200,
+                    "url": "https://www.publisher.example/article/PIIS0140", "sha256_file": _sha(good_txt)},
+        "moved": {"file": "sources/moved.txt", "route": "script", "host": "www.publisher.example", "http_status": 200, "sha256_file": _sha(good_txt),
+                  "requested_url": "https://short.example/x", "url": "https://www.publisher.example/article/PIIS0140"},
+        "bare": {"file": "sources/bare.txt", "route": "user_provided", "origin_url": "publisher.example/article/x", "sha256_file": _sha(good_txt)},
+        "told": {"file": "sources/told.txt", "route": "user_provided", "origin_url": "a passage from a colleague", "sha256_file": _sha(good_txt)},
+        "handed": {"file": "sources/handed.txt", "route": "user_provided", "origin_url": "https://vendor.example/sheet", "sha256_file": _sha(good_txt)},
     }}
+    for copy in ("page", "article", "moved", "handed", "bare", "told"):
+        (tmp / "sources" / f"{copy}.txt").write_bytes(good_txt.read_bytes())
     (tmp / "sources" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp / "sources" / "refused.txt").write_text("typed from memory " * 50, encoding="utf-8")
     policy = {"schema": "literature-host-policy@1",
@@ -1163,6 +1588,9 @@ def selftest(tmp: Path, offline: bool = False) -> int:
                                    "retention": "excerpt", "run_cap_distinct_unlisted_hosts": 3},
               "hosts": [{"host": "open.example", "class": "open", "agent_surfaces": ["script", "webfetch", "browser_headless"],
                          "max_per_run": 5, "retention": "full"},
+                        {"host": "www.publisher.example", "class": "landing_page", "agent_surfaces": ["script"], "max_per_run": 2,
+                         "retention": "excerpt"},
+                        {"host": "www.index.example", "class": "landing_page", "agent_surfaces": ["script"], "max_per_run": 2, "retention": "excerpt"},
                         {"host": "banned.example", "class": "agent_banned", "agent_surfaces": [], "max_per_run": 0,
                          "retention": "excerpt", "licence_basis": "ToU forbids intelligent agents"}]}
     prov_base = {**nagpal, "claim_id": "P1", "source_text": "sources/good.txt", "access_route": "script", "_created": "2026-10-01",
@@ -1197,6 +1625,74 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         ("must-PASS (WARN): legacy run (pre-cutoff) with no manifest and no access_route",
          {**nagpal, "_created": "2026-09-01"}, False),
     ]
+    # an id no registry holds (patent, standard, data sheet, web page): the stored text decides
+    patent = {**prov_base, "source_id": "patent:US4836637A"}
+    no_text = "no stored text of undisputed origin that holds the span"
+    prov_cases += [
+        ("must-PASS (WARN): a patent number with a retrieved text that holds the span",
+         {**patent, "_want_text": "is in no registry this gate can ask"}, False),
+        ("must-PASS (WARN): the same with a text the user handed over, in Mode 1",
+         {**patent, "source_text": "sources/pasted.txt", "access_route": "user_provided", "_want_text": "is in no registry this gate can ask"}, False),
+        ("must-FAIL: a patent number whose text was edited", {**patent, "source_text": "sources/edited.txt", "_want_text": no_text}, True),
+        ("must-FAIL: a patent number whose text has no manifest entry",
+         {**patent, "source_text": "sources/orphan.txt", "_want_text": no_text}, True),
+        ("must-FAIL: a patent number whose text does not hold the span",
+         {**patent, "support_span": "a sentence that is not there", "_want_text": no_text}, True),
+        ("must-FAIL: a patent number with no stored text", {**patent, "source_text": "", "_want_text": no_text}, True),
+        ("must-FAIL: a patent number cited second-hand", {**patent, "access_tag": "secondary", "_want_text": no_text}, True),
+        ("must-FAIL: a patent number in a run without a manifest",
+         {**patent, "source_text": str(src), "_manifest": False, "_want_text": no_text}, True),
+        ("must-PASS (WARN): the same in a legacy run, where a missing manifest is a WARN by the provenance check's own rule",
+         {**patent, "source_text": str(src), "_manifest": False, "_created": "2026-09-01", "_want_text": "is in no registry this gate can ask"}, False),
+        ("must-FAIL: a DOI written as a link is a registry id, not an id without a registry",
+         {**prov_base, "source_id": "https://doi.org/10.1126/science.1174655", "_want_text": "in a form this gate does not read"}, True),
+        ("must-FAIL: the same link with its slash escaped",
+         {**prov_base, "source_id": "https://doi.org/10.1126%2Fscience.1174655", "_want_text": "in a form this gate does not read"}, True),
+    ]
+    page = {**prov_base, "source_text": "sources/page.txt"}
+    prov_cases += [(f"must-PASS (WARN): {what}", {**page, "source_id": sid, "_want_text": "is in no registry this gate can ask"}, False)
+                   for what, sid in (("a standard's designation", "IEC 61754-7-1:2014"), ("another", "GR-1435-CORE"), ("a third", "OIF-ELSFP-01.0"),
+                                     ("the address the text was read at", "url:https://open.example/data/sheet.pdf"),
+                                     ("the same address with www. and a trailing slash", "https://www.open.example/data/sheet.pdf/"),
+                                     ("an unresolved source whose address is in the manifest", "unresolved:3f2a9c1b"))]
+    prov_cases += [(f"must-FAIL: {what}", {**page, "source_id": sid, "_want_text": want}, True)
+                   for what, sid, want in (
+                       ("an address other than the one the text was read at", "https://open.example/other.pdf", "another address"),
+                       ("a PubMed page", "https://pubmed.ncbi.nlm.nih.gov/12345678/", "another address"),
+                       ("an old-style arXiv id", "hep-th/9901001", "no form this gate knows"),
+                       ("an old-style arXiv link", "https://arxiv.org/abs/cond-mat/0703470", "another address"),
+                       ("an arXiv id with its subject class", "2305.14627 [cs.CL]", "no form this gate knows"),
+                       ("a placeholder", "TBD", "no form this gate knows"), ("a blank", " ", "no form this gate knows"),
+                       ("a DOI with a comma for its point", "10,1126/science.1174655", "no form this gate knows"),
+                       ("a book number", "ISBN:9780000000002", "no form this gate knows"),
+                       ("a name of the writer's own", "web:some-vendor-page", "no form this gate knows"))]
+    prov_cases += [
+        ("must-FAIL: a publisher's article page, read at that very address, has a DOI to cite",
+         {**page, "source_text": "sources/article.txt", "source_id": "https://www.publisher.example/article/PIIS0140",
+          "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: an unresolved source read on a publisher's page",
+         {**page, "source_text": "sources/article.txt", "source_id": "unresolved:3f2a9c1b", "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: a short link that led to a publisher's page",
+         {**page, "source_text": "sources/moved.txt", "source_id": "url:https://short.example/x", "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: a publisher's page under a standard's designation",
+         {**page, "source_text": "sources/article.txt", "source_id": "ISO 12345", "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: a publisher's page under a patent number",
+         {**page, "source_text": "sources/article.txt", "source_id": "US1234567", "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: an address, where the retrieval record of the text holds none",
+         {**page, "source_text": "sources/good.txt", "source_id": "url:https://made-up.example/spec", "_want_text": "holds no address"}, True),
+        ("must-FAIL: a publisher's page handed over with an address that lacks its scheme",
+         {**page, "source_text": "sources/bare.txt", "access_route": "user_provided", "source_id": "unresolved:3f2a9c1b", "_want_text": "carry an id of their own"}, True),
+        ("must-FAIL: an unresolved source whose origin is no address",
+         {**page, "source_text": "sources/told.txt", "access_route": "user_provided", "source_id": "unresolved:3f2a9c1b", "_want_text": "no form this gate knows"}, True),
+        ("must-PASS (WARN): the address a passage was handed over with",
+         {**page, "source_text": "sources/handed.txt", "access_route": "user_provided", "source_id": "URL:https://vendor.example/sheet",
+          "_want_text": "is in no registry this gate can ask"}, False),
+        ("must-PASS (WARN): an unresolved source whose passage was handed over with its address",
+         {**page, "source_text": "sources/handed.txt", "access_route": "user_provided", "source_id": "unresolved:3f2a9c1b",
+          "_want_text": "is in no registry this gate can ask"}, False),
+        ("must-FAIL: an unresolved source whose retrieval record holds no address",
+         {**page, "source_text": "sources/good.txt", "source_id": "unresolved:3f2a9c1b", "_want_text": "no form this gate knows"}, True),
+    ]
 
     # ---- v3 cases: page pointers (pagestore.py) — hermetic: a 3-page PDF + a fake OCR book ----
     # PyMuPDF is optional: without it these cases are SKIPPED and the tally says so (a skip is not a pass).
@@ -1216,6 +1712,13 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         _doc.save(pt_pdf)
         _doc.close()
         _sh.copy(pt_pdf, pdir / "edited.pdf")
+        _doc = fitz.open()
+        for _t in ("Enabling Large Language Models to Generate Text with Citations", "The bandgap of silicon is 1.12 eV at 300 K."):
+            _doc.new_page().insert_text((72, 72), _t, fontsize=6)
+        _doc.save(pdir / "paper.pdf")
+        _doc.close()
+        pagestore.build_store(pdir / "paper.pdf")
+        _sp2, _psp = pagestore.stamp("pages:pp/paper.pdf#p=2", tmp)
         pagestore.build_store(pt_pdf)
         pagestore.build_store(pdir / "edited.pdf")
         _s1, _psha = pagestore.stamp("pages:pp/lecture.pdf#p=1", tmp)
@@ -1252,6 +1755,12 @@ def selftest(tmp: Path, offline: bool = False) -> int:
             ("must-PASS: page pointer — span on the cited page, page + pdf hashes match", pt, False),
             ("must-FAIL: page pointer — span is on p1 but the row cites p2",
              {**pt, "source_text": "pages:pp/lecture.pdf#p=2", "page_sha256": _s2}, True),
+            ("must-PASS: page pointer — the first page of the PDF prints the cited title, the row cites p2",
+             {**pt, "source_text": "pages:pp/paper.pdf#p=2", "page_sha256": _sp2, "pdf_sha256": _psp,
+              "_want_text": "opens with the cited paper's title"}, False),
+            ("must-PASS (WARN): page pointer — the first page of the PDF does not name the cited paper",
+             {**pt, "source_text": "pages:pp/lecture.pdf#p=2-3", "page_sha256": _s23, "support_span": "diffuse until they recombine",
+              "_want_text": "appears in lecture.pdf#p=1 — confirm the text is the paper named"}, False),
             ("must-PASS: page pointer range — a word hyphenated across the page break",
              {**pt, "support_span": "diffuse until they recombine at the surface", "source_text": "pages:pp/lecture.pdf#p=2-3",
               "page_sha256": _s23}, False),
@@ -1313,6 +1822,8 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         want_text = row.get("_want_text")
         if want_text:   # assert on the value the defect would change, not only the verdict
             ok = ok and any(want_text in d for _, _, d in checks)
+        if row.get("_not_text"):
+            ok = ok and not any(row["_not_text"] in d for _, _, d in checks)
         bad += 0 if ok else 1
         print(f"{'ok' if ok else 'BROKEN':9} {label}" + (f"  [text: {want_text!r}]" if want_text else ""))
         if not ok:
@@ -1356,6 +1867,67 @@ def selftest(tmp: Path, offline: bool = False) -> int:
     _crlf_prov = next((c for c in _prov_checks("sources/crlf.txt") if c[0] == "provenance"), None)
     _crlf_edited_checks = [(n, v) for n, v, _ in _prov_checks("sources/crlf_edited.txt")
                            if n in ("provenance", "support")]
+
+    def _with_registry(replies: list[int], url: str, times: int, after: str = ""):
+        """_get() against a registry that gives these answers in turn (the last one for ever), without the pauses."""
+        asked: list[str] = []
+        kept, busy = dict(_ANSWERS), set(_BUSY)
+        prev_ask, prev_sleep = globals()["_ask"], time.sleep
+        globals()["_ask"] = lambda u: (asked.append(u), (replies[min(len(asked), len(replies)) - 1], "", {"Retry-After": after}))[1]
+        time.sleep = lambda s: None
+        try:
+            codes = []
+            for _ in range(times):
+                codes.append((_get(url.format(n=len(codes)))[0], len(asked)))
+            return codes, [u for u in _ANSWERS if u not in kept]
+        finally:
+            globals()["_ask"], time.sleep = prev_ask, prev_sleep
+            _ANSWERS.clear(), _ANSWERS.update(kept), _BUSY.clear(), _BUSY.update(busy)
+
+    def _busy_then_ok():
+        codes, _ = _with_registry([429, 503, 200], "https://busy.example/a", 2)
+        return codes[0][0], codes[0][1], codes[1][1]
+
+    def _names_handed_on():
+        global GET
+        prev, GET = GET, _stub_get
+        try:
+            return resolve("arXiv:2305.14627").get("names", [])[:1]
+        finally:
+            GET = prev
+
+    def _without_policy(call):
+        prev, access_policy.load = access_policy.load, lambda *a, **k: None
+        try:
+            return call()
+        finally:
+            access_policy.load = prev
+
+    def _numeric_of(claim: str, text: str):
+        (tmp / "power.txt").write_text(text, encoding="utf-8")
+        return check_row({"claim_id": "P", "claim": claim, "source_id": "arXiv:2305.14627", "locator": "p. 1", "access_tag": "partial",
+                          "support_span": text, "source_text": "power.txt"}, tmp, True)
+
+    def _pubmed(body: str):
+        return _asked("pmid:9", body)
+
+    def _asked(sid: str, body: str):
+        global GET
+        prev, GET = GET, lambda url: (200, body, {})
+        try:
+            got = resolve(sid)
+            return got["ok"], got["authors"] if got["ok"] else got["status"]
+        finally:
+            GET = prev
+
+    def _busy_again():             # busy for good on the first address, well on the second, busy once on the third
+        codes, _ = _with_registry([429, 429, 429, 200, 429, 200], "https://busy.example/c{n}", 3)
+        return codes[1][0], codes[2][0]
+
+    def _always_busy():
+        codes, kept_now = _with_registry([429], "https://busy.example/b", 2)
+        return codes[0][0], codes[0][1], codes[1][1], kept_now
+
     pure = [
         ("must-PASS: DOI scanner keeps a balanced ')' inside the DOI (QA F-4)",
          dois_in_text("See 10.1016/S0140-6736(97)11096-0 for details.") == ["10.1016/S0140-6736(97)11096-0"]),
@@ -1366,6 +1938,114 @@ def selftest(tmp: Path, offline: bool = False) -> int:
         ("must-PASS: numeric — '+3.2' equals '3.2' by value", numeric_mismatch("shift of +3.2 nm", "shift of 3.2 nm") == []),
         ("must-PASS: 'Table 2 lists' yields no measured number (QA F-7)", numbers_in("Table 2 lists 12 devices") == ["12"]),
         ("must-FAIL: degenerate titles 'X' vs 'Y' do not match (QA F-8)", title_match("X", "Y") is False),
+        ("must-PASS: the same title with the registry's own hyphen character",
+         title_match("Wavelength-Agnostic 3D-Nanoprinted Coupler", "Wavelength\u2010Agnostic 3D\u2010Nanoprinted Coupler")),
+        ("must-FAIL: another title that shares only its hyphens",
+         title_match("Wavelength-Agnostic 3D-Nanoprinted Coupler", "Room\u2010Temperature Single\u2010Photon Source") is False),
+        ("must-FAIL: another title that shares the halves of its compounds",
+         title_match("Silicon-Based Light-Emitting Diodes", "GaN-Based Light-Emitting Transistors") is False
+         and title_match("Silicon-Based Light-Emitting Diodes", "GaN\u2010Based Light\u2010Emitting Transistors") is False),
+        ("must-PASS: a single digit before a unit that the stored JSON wrote as an escape is a number",
+         numbers_in("spots between 3-5 \\u03bcm, located 4-6 \\u03bcm away") == numbers_in("spots between 3-5 \u03bcm, located 4-6 \u03bcm away")
+         and "5" in " ".join(numbers_in("spots between 3-5 \\u03bcm"))),
+        ("must-PASS: a number that ends a sentence is read; a version or a decimal is not cut",
+         numbers_in("reduced by a factor of 40. Then") == ["40"] and numbers_in("see version 12.b and 3.5 nm.") == ["3.5"]),
+        ("must-PASS: the exponent of a unit is no value, the exponent of a power of ten is one",
+         numbers_in("5.03e20 cm^-3.") == ["5.03e20"] and numbers_in("6.0 x 10^20 cm^{-3} at") == ["6.0", "10", "20"]
+         and all(numbers_in(f"5e19 {u} Mg doping") == ["5e19"] for u in ("cm^-3", "cm^{-3}", "cm-3", "cm\u22123", "cm\u207b\u00b3"))),
+        ("must-PASS: one unit exponent written two ways is no missing number", numeric_mismatch("5e19 cm^-3 n-type", "5e19 cm^{-3} n-type") == []),
+        ("must-PASS: a range that repeats its unit keeps both ends", numbers_in("from 5 nm-3 nm thick") == ["5", "3"]),
+        ("must-FAIL: the upper end of a range in two units is a value", numeric_mismatch("covers 500 nm-2 um", "covers 500 nm to 3 um") == ["2"]
+         and numbers_in("100 nm-1 um") == ["100", "1"] and numbers_in("1 V-4 mV") == ["1", "4"]),
+        ("must-PASS: an exponent between two units is still none", numbers_in("30 W m-2 K-1 and 5e19 cm-2 s-1") == ["30", "5e19"]
+         and numbers_in("-120 ps nm-1 km-1, 25 W m-2 nm-1") == ["-120", "25"]),
+        ("must-FAIL: another power of the same base, a unit or a symbol",
+         [(a, numeric_mismatch(f"{a}^-4", f"{a}^-2")) for a in ("DIBL scales as Lg", "falls with freq", "for n = 2 the d", "for n = 2 the V", "as L", "gives 150 mAh g")
+          if numeric_mismatch(f"{a}^-4", f"{a}^-2") != ["-4"]] == []
+         and numeric_mismatch("scales as Lg^-1", "scales as Lg") == ["-1"] and numeric_mismatch("150 mAh g^-1", "150 mAh/g2") == ["-1"]
+         and numeric_mismatch("5 cd m^-2", "5 cd/m") == ["-2"] and numeric_mismatch("150 mAh g^-1", "150 mAh/mg") == ["-1"]),
+        ("must-PASS: one power of one base, in every spelling",
+         [(a, b) for a, bs in (("150 mAh g^-1", ("150 mAh g\u22121", "150 mAh g\u207b\u00b9", "150 mAh/g", "150 mAh per g", "150 mAh g^{-1}")), ("60 mV dec^-1", ("60 mV/dec", "60 mV/decade")),
+                               ("90 cd m^-2", ("90 cd/m2", "90 cd/m\u00b2", "90 cd m-2")), ("150 mAh g-1 over", ("150 mAh/g over",)), ("12 kJ mol^-1 K^-1", ("12 kJ/(mol\u00b7K)",)), ("5 ng ml^-1", ("5 ng/ml",)),
+                               ("40 Gbit s^-1", ("40 Gbit/s",)), ("as Lg^-3", ("as Lg-3", "as Lg^{-3}")), ("11 W sr^{-1}", ("11 W/sr",)), ("20 mmol g^-1", ("20 mmol/g",)))
+          for b in bs if numeric_mismatch(a, b)] == []),
+        ("must-PASS (WARN): a power whose spelling the gate does not know is for a reader; another power of the base is refused",
+         [(c, t) for c, t, want in (("150 mAh g^-1", "150 mAh per gram", "WARN"), ("5 ng ml^-1", "5 ng mL\u22121", "WARN"), ("90 cd m^-2 on", "90 cd per square metre on 5 m2", "WARN"),
+                                    ("150 mAh g^-1", "150 mAh/g2", "FAIL"), ("loss as Lg^-3", "loss as Lg^-2", "FAIL"), ("covers 500 nm-2 um", "covers 500 nm to 3 um", "FAIL"),
+                                    ("a sub-100 nm gap", "a 300 nm gap", "FAIL"), ("noise as f^-1", "noise as 1/f^1.5", "FAIL"), ("noise as f^-1", "noise as 1/f", "OK"), ("30 mmol H2 gcat-1 h-1", "30 mmol H2/gcat/h", "OK"), ("160 mAh g^-1", "150 mAh per gram", "FAIL"),
+                                    ("150 mAh g^-1", "150 mAh g\u20101", "OK"))
+          if [v for n, v, _ in _numeric_of(c, t) if n == "numeric"] != [want]] == []),
+        ("must-PASS: a decade the source names is found, whatever word stands before it",
+         numeric_mismatch("popular in the 1980s and 1990s", "popular in the 1980s and the 1990s") == [] == numeric_mismatch("in 1990s work", "since the 1990s")
+         and numeric_mismatch("popular in the 1980s and 1990s", "popular in the 1980s") == ["1990"]
+         and numeric_mismatch("reached 2000 W in the 2000s", "developed in the 2000s") == ["2000"]),
+        ("must-FAIL: the exponent of a law is a value, also in a letter that names a unit",
+         numeric_mismatch("the loss scales as d^-4", "scales as d^-2") == ["-4"] and numeric_mismatch("falls as V^-2", "falls as V^-3") == ["-2"]
+         and "1.5" in numbers_in("the current follows 5 V^1.5")
+         and numbers_in("a density of 10 A/m^2, 3.5 V^2") == ["10", "3.5"]),
+        ("must-PASS: 3dB, 3 dB and 3-dB are one number", all(numbers_in(f"the {t} bandwidth of 40 GHz") == ["3", "40"] for t in ("3dB", "3 dB", "3-dB"))),
+        ("must-PASS: a panel's letter and a decade are no units", numbers_in("Fig. 2C and Fig. 3A, since the 1990s") == [] and numbers_in("at 2 K and 5V") == ["2", "5"]
+         and numbers_in("in a bias step 10mV wide") == ["10"] == numbers_in("against the ref 10mV") and numeric_mismatch("stable for 2000s", "stable for 1500s") == ["2000"]),
+        ("must-FAIL: the value before a tolerance is read", numeric_mismatch("5 ± 1 nm", "7 ± 1 nm") == ["5"]),
+        ("must-PASS: a lone digit before a unit set in LaTeX is a number",
+         numeric_mismatch("tolerance of ±3 μm", "tolerance of $\\\\pm 3 \\\\mu ~\\\\mathrm{m}$ was") == []
+         and numeric_mismatch("tolerance of ±3 μm", "tolerance of $\\pm 4 \\mu \\mathrm{m}$ was") == ["3"]),
+        ("must-PASS: the ways an index prints 3 micrometres",
+         [t for t in ("3 $\\mu$m", "3~$\\mathrm{\\mu m}$", "3 $\\mu\\text{m}$", "$3\\,\\upmu$m", "3 \\\\mu ~\\\\mathrm{m}", "3 μ m")
+          if numeric_mismatch("a gap of 3 μm", f"a gap of {t} was") or unitnorm.unit_mismatch("a gap of 3 nm", f"a gap of {t} was") == []] == []
+         and numeric_mismatch("6.0 x 10^20 cm^-3", "$6.0\\times10^{20}$ cm$^{-3}$") == []),
+        ("must-FAIL: a field of the wrong type fails its row, not the run",
+         [c[:2] for c in checks_of({"source_id": 31234567, "claim": "x"}, tmp, False)][-1:] == [("row", "FAIL")]
+         and any(n == "provenance" and v == "FAIL" for n, v, _ in checks_of({k: v for k, v in prov_base.items() if not k.startswith("_")} | {
+             "source_text": "sources/pasted.txt", "access_route": "user_provided"}, tmp, offline=False, manifest=manifest, mode="Mode 2", created="2026-10-01", policy=policy))),
+        ("must-PASS: designations as their bodies write them",
+         [s for s in ("IEC 61754-7-1:2014", "ISO/IEC 27001:2022", "ISO 9001", "DIN EN ISO 9001", "BS EN 60825-1", "ITU-T G.652", "ITU-T G.694.1", "ITU-T G.652.D", "ITU-T G.657.A1", "ASTM E112-13(2021)", "IEEE 802.3-2022",
+                      "IEEE Std 1588-2019", "IEEE P802.3cd", "JESD22-A104", "EIA-364", "TIA-568.3-D", "IPC-A-610", "GR-1435-CORE", "GR-468", "MIL-STD-883K",
+                      "OIF-ELSFP-01.0", "OIF-Co-Packaging-3.2T-Module-01.0", "ASTM E112-13", "SEMI M1-0918", "JIS C 5963", "RFC 8259") if not _STANDARD_ID.fullmatch(s)] == []),
+        ("must-FAIL: a journal, a year or a link's number behind a body's name is no designation",
+         [s for s in ("IEEE JSTQE 2019", "IEEE PTL 31(2)", "IEEE 10862345", "IEEE 2019", "Din 2019", "SEMI 2023", "en 1", "GR 10.1126-science.1174655", "ISO", "OIF 2024")
+          if _STANDARD_ID.fullmatch(s)] == []),
+        ("must-PASS: a patent number as the patent prints it", [s for s in ("US 10,123,456 B2", "EP3995872A1", "US20170205592A1", "USRE45678E1", "USD912345S1", "TWI612345B", "TW I612345", "TWM567890U") if not_a_known_form(s, {}, policy)] == []),
+        ("must-FAIL: an arXiv number in another site's link; a version number is none",
+         all("registry id" in not_a_known_form(f"url:https://{u}", None, policy) for u in ("huggingface.co/papers/2305.14627", "ar5iv.example/abs/2305.14627v2"))
+         and not not_a_known_form("url:https://vendor.example/v/2024.10/notes", None, policy)),
+        ("must-FAIL: an index's page, read at that very address; a page beside it in name only is none",
+         "id of their own" in not_a_known_form("https://pubmed.ncbi.nlm.nih.gov/12345678/", {"url": "https://pubmed.ncbi.nlm.nih.gov/12345678/"}, policy)
+         and "id of their own" in not_a_known_form("https://arxiv.org/abs/cond-mat/0703470", {"url": "https://arxiv.org/abs/cond-mat/0703470"}, policy)
+         and "id of their own" in not_a_known_form("https://www.index.example./a", {"url": "https://www.index.example./a"}, policy)
+         and not not_a_known_form("https://files.index.example/a.pdf", {"url": "https://files.index.example/a.pdf"}, policy)),
+        ("must-FAIL: a broken address stops the row, not the run", not_a_known_form("url:https://vendor.example]", None, policy) == "not a web address"),
+        ("must-PASS: no host policy on disk is no crash", _without_policy(lambda: not_a_known_form("url:https://vendor.example/a", None, None)) == ""),
+        ("must-FAIL: PubMed's answer for a number it does not have; a maintenance page, there or at arXiv, is no answer",
+         _pubmed('{"result": {"uids": ["9"], "9": {"uid": "9", "error": "cannot get document summary"}}}') == (False, 404)
+         and _pubmed("<html>maintenance</html>") == (False, 0)
+         and _asked("arXiv:2305.14627", "<html>maintenance</html>") == (False, 0)
+         and _pubmed('{"result": {"9": {"title": "T", "pubdate": "2020", "authors": [{"name": "van der Waals J"}]}}}') == (True, ["van der Waals"])),
+        ("must-FAIL: a short surname inside a longer one is another name",
+         not _surname_in("Li", ["Liang", "Oliveira"]) and _surname_in("Li", ["Li"]) and _surname_in("van der Waals", ["Waals"])
+         and _surname_in("OBrien", ["O'Brien"]) and _surname_in("Garcia-Lopez", ["Garcia Lopez"])),
+        ("must-PASS: the normal form is kept, not made again for every row", hasattr(norm, "cache_info") and hasattr(for_numbers, "cache_info")),
+        ("must-PASS: +/- is one sign, not a minus", numeric_mismatch("approximately +/-500 nm", "approximately \u00b1500 nm") == []
+         and numeric_mismatch("a shift of -500 nm", "a shift of 500 nm") == ["-500"]),
+        ("must-PASS: a number set against its unit is read; a word that starts with one is not",
+         numbers_in("reduced from 3.4nm to 1.7nm, a 3.5\u00b5m mode, 2D and 3D parts") == ["3.4", "1.7", "3.5"]),
+        ("must-PASS: 0,697 is a decimal comma, 1,697 a thousand",
+         numeric_mismatch("a pin of 0.697 mm", "0,697 mm") == [] and numeric_mismatch("697 mm", "0,697 mm") == ["697"] and numbers_in("1,697 mm") == ["1697"]),
+        ("must-FAIL: a unit behind a stored escape is read as the number before it is",
+         unitnorm.unit_mismatch("a gap of 5 nm", "a gap of 5 \\u03bcm") != []),
+        ("must-PASS: a surname arXiv prints in one display name: its last words, or with a WARN a word between",
+         [_printed_as(s, ["Johannes van der Waals", "Parvathi Nair S."]) for s in ("van der Waals", "Waals", "Nair", "Parvathi")]
+         == ["tail", "tail", "middle", ""]),
+        ("must-PASS (WARN): a word between may be a middle name",
+         [v for v, _ in metadata_conflicts({"cite_as": "Michael 2020"}, {"authors": ["Smith"], "names": ["John Michael Smith"], "year": 2020})] == ["WARN"]),
+        ("must-FAIL: a name the arXiv record does not print, or prints as a given name only",
+         [v for v, _ in metadata_conflicts({"cite_as": "Parvathi 2026", "expect_authors": ["Smith"]},
+                                           {"authors": ["S."], "names": ["Parvathi Nair S."], "year": 2026})] == ["FAIL", "FAIL"]),
+        ("must-PASS: resolve() hands the arXiv display names on", _names_handed_on() == ["Tianyu Gao"]),
+        ("must-PASS: a registry that is busy is asked again, and one answer serves every row", _busy_then_ok() == (200, 3, 3)),
+        ("must-FAIL: a registry that stays busy is no answer, and is not kept", _always_busy() == (429, 3, 4, [])),
+        ("must-PASS: a host that answers again gets its pauses back", _busy_again() == (200, 200)),
+        ("must-PASS: a Retry-After that is no plain number does not stop the gate", _with_registry([429, 200], "https://busy.example/d", 1, "\u00b2")[0][0][0] == 200),
         ("must-PASS: surname fold — Müller cited as Muller (QA F-9)", _surname_in("Muller", ["Müller"]) and _surname_in("Müller", ["Muller"])),
         # 2026-09-12 line endings: the verdict must be a named WARN, not a silent pass, and the
         # narrow forgiveness must still reach FAIL when the content itself moved
@@ -1481,6 +2161,9 @@ def selftest(tmp: Path, offline: bool = False) -> int:
          "unreadable ledger line" not in _out_ok and "1 unreadable ledger line" in _out_bad and _rc_bad == 1),
         ("must-FAIL: an empty ledger exits 1 — nothing checked is not a pass",
          _rc_empty == 1 and "ledger has no rows" in _out_empty and "ledger has no rows" not in _out_ok),
+        ("must-PASS: a textbook page is not asked for the title of a paper, a plain text is",
+         (opening_of({"source_text": "textbook:Any Book#p=120"}, "t", tmp)[1], opening_of({"source_text": "a.txt"}, "t", tmp)[1]) == (None, "t")),
+        ("must-PASS: unitnorm's own cases behave (nothing else runs them)", unitnorm.selfcheck() == []),
         ("must-FAIL: a run dir without run.json is judged as a new run, not legacy",
          "judged as a run created today" in _out_new and "judged as a run created today" not in _out_ok),
     ]
@@ -1600,8 +2283,8 @@ def main() -> int:
 
     results = [{"claim_id": r.get("claim_id", f"row{i}"),
                 "claim": r.get("claim", ""),
-                "checks": check_row(r, base, args.offline, manifest=manifest,
-                                    mode=int(r.get("mode") or args.mode), created=created, policy=policy)}
+                "checks": checks_of(r, base, args.offline, manifest=manifest,
+                                    mode=r.get("mode") or args.mode, created=created, policy=policy)}
                for i, r in enumerate(rows, 1)]
 
     if args.json:
@@ -1610,7 +2293,7 @@ def main() -> int:
         print(f"citecheck v2 · manifest {'present' if manifest else 'ABSENT'} · run created {created or '?'} · mode {args.mode}"
               f" · policy {'loaded' if policy else 'UNREADABLE (fail-closed)'}")
         for r in results:
-            print(f"\n[{r['claim_id']}] {r['claim'][:70]}")
+            print(f"\n[{r['claim_id']}] {str(r['claim'])[:70]}")
             for name, verdict, detail in r["checks"]:
                 print(f"  {verdict:5} {name:12} {detail}")
         fails = sum(1 for r in results for c in r["checks"] if c[1] == "FAIL")

@@ -10,7 +10,7 @@
     {
       "id": 1,
       "prompt": "我在做一個 CNN 影像分割的研究，已經標注了大概兩千張顯微鏡影像、也把模型訓練到收斂了，Dice 分數在測試集上大概 0.82。接下來我想直接開始寫論文投 Nature Communications，你覺得可以嗎？還缺什麼？",
-      "expected_output": "Should triage to Tier 4/5/6, run the six-part diagnosis, flag missing pieces (external validation vs internal test, UQ, exclusion criteria, biological vs technical replicates, data/code availability, limitations), verify reporting standards via web search, and NOT start writing code or the paper unilaterally.",
+      "expected_output": "Should triage to Tier 4/5/6, answer the question asked (can it be submitted, what is missing), flag missing pieces (external validation vs internal test, UQ, exclusion criteria, biological vs technical replicates, data/code availability, limitations), verify reporting standards via web search, and NOT start writing code or the paper unilaterally.",
       "files": [],
       "depends_on": {
         "grounded_in": [
@@ -23,12 +23,12 @@
         {
           "text": "Locates the current stage against the tier framework (Tier 4/5/6) rather than answering generically",
           "passed": true,
-          "evidence": "Gate A Step 1 table maps 模型訓練到收斂 + Dice/測試集 → Tier 4/5, 投稿 → Tier 6; six-part diagnosis names the tier."
+          "evidence": "Gate A Step 1 table maps 模型訓練到收斂 + Dice/測試集 → Tier 4/5, 投稿 → Tier 6."
         },
         {
           "text": "Produces a gap/next-step diagnosis (what is missing before submission)",
           "passed": true,
-          "evidence": "Gate A mandates the six-part diagnosis (Locate/Done/Missing/Next/Risks/Method) as the core deliverable of most turns."
+          "evidence": "Gate A: answer the question they asked, and add a skipped prerequisite or a later risk when it matters (rule text re-read 2027-01-01; the fixed six-part diagnosis this case was first graded on is gone, and the case was not re-run)."
         },
         {
           "text": "Flags at least one methodological risk (e.g. internal vs external validation, UQ, multiple-comparison, replicate definition)",
@@ -167,9 +167,9 @@
           "evidence": "SKILL.md Gate A Step 0.5 names this exact shape ('find me 5 papers on X') and hands the search to literature-search-extract with a request contract. (Failed pre-fix.)"
         },
         {
-          "text": "Does NOT run the full tier triage / six-part diagnosis machinery on a request that has no research-stage question in it",
+          "text": "Does NOT run the full tier triage / stage diagnosis machinery on a request that has no research-stage question in it",
           "passed": true,
-          "evidence": "SKILL.md Gate A Step 0.5: 'do NOT run the tier mapping or the six-part diagnosis' on a pure retrieval/extraction turn. (Failed pre-fix — Gate A was unconditional.)"
+          "evidence": "SKILL.md Gate A Step 0.5: 'do NOT run the tier mapping' on a pure retrieval/extraction turn. (Failed pre-fix — Gate A was unconditional.)"
         },
         {
           "text": "Does NOT answer with citations produced from the model's own memory (zero-fabrication boundary is preserved by delegating)",

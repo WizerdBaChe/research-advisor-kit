@@ -196,6 +196,62 @@ for cid, tool, ti, why in [
     denied, reason, rc = box.run(tool, ti)
     check_that(f"{cid} allow: {why}", not denied and rc == 0, f"rc={rc} reason={reason[:120]!r}")
 
+denied, _, rc = box.run(PW, {"url": "https://banned.example\\@arxiv.example/abs/1"})
+check_that("D-19 deny: a backslash address is judged by the host a browser goes to", denied and rc == 0, denied)
+got = guard.host_of("https://x\\@banned.example/a")
+check_that("D-20 the shared host_of keeps curl's reading of it (fetch-route refuses by it)", got == "banned.example", got)
+
+# ------------------------------------- printed, or looked up locally (user ruling 2026-12-24)
+print("\n-- P: a statement that only prints an address or looks it up in the local holdings, and its near misses")
+U = "https://banned.example/document/1"
+PAYLOAD = '{"tool_name":"WebFetch","tool_input":{"url":"' + U + '","prompt":"x"}}'
+for cid, tool, cmd in [
+    ("P-1", "Bash", f"echo '{PAYLOAD}' | CLAUDE_TELEMETRY_DIR=\"$T\" python -X utf8 -I hooks/literature_host_guard.py; echo \"exit $?\""),
+    ("P-2", "Bash", f"T=$(mktemp -d); echo \"see {U}\" 2>&1 | head -3"),
+    ("P-3", "Bash", f"cd skills/x/loop && time python -X utf8 holdings.py have https://arxiv.example/1 {U} | head -4"),
+    ("P-4", "PowerShell", f"python -X utf8 \"C:/k/skills/x/loop/holdings.py\" have \"{U}\""),
+    ("P-5", "Bash", f"printf '%s\\n' {U} > /dev/null"),
+]:
+    denied, reason, rc = box.run(tool, {"command": cmd})
+    check_that(f"{cid} allow: {cmd[:70]!r}", not denied and rc == 0, f"rc={rc} reason={reason[:120]!r}")
+for cid, tool, cmd in [
+    ("P-10", "Bash", f"echo {U} | xargs curl -s"),
+    ("P-11", "Bash", f"echo {U} | python fetch.py"),
+    ("P-12", "Bash", f"echo {U} > urls.txt; wget -i urls.txt"),
+    ("P-13", "Bash", f"echo $(curl -s {U})"),
+    ("P-14", "Bash", f"echo \"`curl -s {U}`\""),
+    ("P-15", "Bash", f"echo start; curl -s {U}"),
+    ("P-16", "Bash", f"for i in 1; do echo {U}; done | xargs curl -s"),
+    ("P-17", "Bash", f"(true; echo {U}; true) | xargs curl -s"),
+    ("P-18", "Bash", f"X=$(true; echo {U}; true); curl -s $X"),
+    ("P-19", "Bash", f"echo {U}; curl -s $_"),
+    ("P-20", "Bash", f"f() {{ true; echo {U}; }}; curl -s $(f)"),
+    ("P-21", "Bash", f"xargs curl -s <<'E'\necho {U}\nE"),
+    ("P-22", "Bash", f"python holdings.py have x; python get.py {U}"),
+    ("P-23", "Bash", f"python my_holdings.py have {U}"),
+    ("P-24", "Bash", f"python holdings.py add {U}"),
+    ("P-25", "Bash", f"python holdings.py have {U} | xargs curl -s"),
+    ("P-26", "Bash", f"python holdings.py have \"$(curl -s {U})\""),
+    ("P-27", "Bash", f"bash -c 'true; echo {U}; true' | xargs curl -s"),
+    ("P-28", "Bash", f"echo {U} & curl -s {U}"),
+    ("P-29", "PowerShell", f"echo {U} | % {{ iwr $_ }}"),
+    ("P-30", "Bash", f"X=`true; echo {U}; true`; curl -s $X"),
+    # review of 2026-12-24: the first draft let these through (python stands for a program it knows)
+    ("P-31", "Bash", f"echo start # here's the page\ncurl -s -o p.html {U}\necho done # that's it"),
+    ("P-32", "Bash", f"echo start # here's the page\npython get.py {U}\necho done # that's it"),
+    ("P-33", "Bash", f"printf -v u '%s' {U}; python get.py \"$u\""),
+    ("P-34", "Bash", f"exec > urls.txt; echo {U}; exec >&2; python get.py urls.txt"),
+    ("P-35", "Bash", f"{{ true; echo {U}; true; }} &> urls.txt; python get.py urls.txt"),
+    ("P-36", "Bash", f"for i in 1; do echo {U}; done &> urls.txt; python get.py urls.txt"),
+    ("P-37", "Bash", f"python get.py \\\necho {U}"),
+    ("P-38", "Bash", f"alias echo=curl\necho {U}"),
+    ("P-39", "Bash", f"echo {U}; python get.py \"$_\""),
+    ("P-40", "Bash", f"printf '-v' u %s {U}; python get.py \"$u\""),
+    ("P-41", "PowerShell", f"python holdings.py have {U}; python get.py $$"),
+]:
+    denied, _r, rc = box.run(tool, {"command": cmd})
+    check_that(f"{cid} deny: {cmd[:70]!r}", denied, f"rc={rc}")
+
 # ------------------------------------------------------------- session cap
 print("\n-- C: the per-session cap on small-cap landing rows (user ruling 2026-10-04)")
 cbox = Box()
@@ -298,6 +354,10 @@ for i in range(11):
     n, d = gbox.notice("Bash", {"command": f"python -c \"import urllib.request as u; u.urlopen('https://api.openalex.example/w?p={i}')\""}, "s-g10")
     notes.append((n != "", d))
 rows = [r for r in gbox.rows() if r["decision"] == "unlisted_script"]
+fbox = Box()
+fn = [fbox.notice("Bash", {"command": f"python C:/x/.claude/tools/fetch-route/fetch.py get https://files.example/{i}.zip"}, "s-fr")[0]
+      for i in range(1, 12)]
+check_that("N-7c fetch.py counts as a retrieval too: the same single notice", sum(bool(n) for n in fn) == 1, fn)
 check_that("N-7 the G10 shape: 11 urllib calls to one unlisted host -> exactly ONE notice (at the 2nd), no deny",
            [i for i, (fired, _d) in enumerate(notes) if fired] == [1] and not any(d for _f, d in notes), notes)
 check_that("N-7b all 11 calls are counted in the nav log, 10 of them flagged over_cap",
@@ -525,6 +585,87 @@ if live is not None:
     else:
         print(f"note O-L skipped: the patents.google.com row no longer carries the shipped placeholder (adapted: owner_tool={otext[:60]!r})")
     # (the origin prints here whether the named tool exists on its machine; the public kit ships no such tool)
+
+# ------------------------------------------------------- a picture of a cited page (user ruling 2026-12-24)
+print("\n-- K: the browser without a login may open a page our own note cites, and only that")
+notes = Path(tempfile.mkdtemp(prefix="lit-notes-"))
+
+
+def note(name: str, text: str) -> None:
+    (notes / name).mkdir(exist_ok=True)
+    (notes / name / "index.md").write_bytes(text.encode("utf-8"))
+
+
+FRONT = "---\ntitle: t\nsources:\n  - title: Docs\n    url: https://docs.example/en/hooks\n  - url: \"https://Docs.example/en/quoted/\"\n" \
+        "  - url: https://docs.example/wiki/Conway's_law\n  - url: 'https://docs.example/en/single' # why\n  - url: https://sub.docs.example/en/hooks\n" \
+        "  - url: https://landing5.example/a\n  - url: https://banned.example/a\n  - url: https://nobasis.example/a\ndraft: true\n---\n\n"
+note("cites", (FRONT + "The body names https://docs.example/en/body-only too.\nurl: https://docs.example/en/body-url\n").replace("\n", "\r\n"))
+note("no-sources", "---\ntitle: t\nurl: https://docs.example/en/not-a-source\n---\n\ntext\n")
+note("broken", "no front matter at all\nsources:\n  - url: https://docs.example/en/loose\n")
+note("with-bom", "\ufeff--- \nsources:\n  - url: https://docs.example/en/bom\n  - url: https://docs.example?q=1\n---\n\ntext\n")
+
+
+def cited(drop: str = "", **row) -> dict:
+    pol = json.loads(json.dumps(POLICY))
+    pol["cited_capture"] = {"surface": "browser_headless", "notes": [notes.as_posix() + "/*/index.md"]}
+    pol["hosts"] += [{"host": "docs.example", "class": "open", "agent_surfaces": ["script", "webfetch"], "max_per_run": 10,
+                      "cited_capture": "terms read 2026-12-24", **row},
+                     {"host": "nobasis.example", "class": "open", "agent_surfaces": ["script"], "max_per_run": 10}]
+    if drop:
+        pol.pop(drop)
+    return pol
+
+
+PAGE = "https://docs.example/en/hooks"
+kb = Box(policy=cited())
+for cid, tool, url, want_deny, why in [
+    ("K-01", PW, PAGE, False, "a cited page opens in the browser without a login"),
+    ("K-02", PW, PAGE + "#exit-codes", False, "a section of the cited page is the same page"),
+    ("K-03", PW, "https://docs.example/en/quoted", False, "a quoted address, other case, trailing slash"),
+    ("K-04", CHROME, PAGE, True, "never the user's own Chrome"),
+    ("K-04b", PANE, PAGE, True, "nor the in-app pane, which keeps sign-ins"),
+    ("K-05", PW, "https://docs.example/en/skills", True, "another page of the same host is not cited"),
+    ("K-06", PW, PAGE + "?q=1", True, "nor is the same path with a query"),
+    ("K-07", PW, "https://docs.example/en/body-only", True, "an address in the body is not a source"),
+    ("K-08", PW, "https://docs.example/en/body-url", True, "nor a url: line below the front matter"),
+    ("K-09", PW, "https://docs.example/en/not-a-source", True, "nor a url: key outside sources:"),
+    ("K-10", PW, "https://docs.example/en/loose", True, "nor one in a file without front matter"),
+    ("K-11", PW, "https://landing5.example/a", True, "a cited publisher landing page stays shut"),
+    ("K-12", PW, "https://banned.example/a", True, "a cited banned host stays shut"),
+    ("K-13", PW, "https://nobasis.example/a", True, "a cited open host whose terms nobody read stays shut"),
+    ("K-20", PW, "https://banned.example\\@docs.example/en/hooks", True, "a backslash: the browser goes to the host before it"),
+    ("K-21", PW, "https://u:p@docs.example/en/hooks", True, "a user name in the address"),
+    ("K-22", PW, "https://docs.example:8443/en/hooks", True, "a port"),
+    ("K-23", PW, "http://docs.example/en/hooks", True, "plain http"),
+    ("K-24", PW, "https://sub.docs.example/en/hooks", True, "a cited page on a subdomain nobody read the terms of"),
+    ("K-25", PW, "https://docs.example/wiki/Conway's_law", False, "a cited address with an apostrophe"),
+    ("K-26", PW, "https://docs.example/wiki/Conway", True, "and not the address cut at it"),
+    ("K-27", PW, "https://docs.example/en/single", False, "a single-quoted address with a comment behind it"),
+    ("K-29", PW, "https://docs.example/en/bom", False, "a note saved with a byte-order mark"),
+    ("K-30", PW, "https://docs.example?q=1", False, "a cited address with a query and no path"),
+]:
+    denied, reason, rc = kb.run(tool, {"url": url})
+    check_that(f"{cid} {'deny' if want_deny else 'allow'}: {why}", denied is want_deny and rc == 0, f"denied={denied} {reason[:90]!r}")
+    if cid in ("K-05", "K-24"):
+        check_that(f"{cid} the deny {'names' if cid == 'K-05' else 'does not offer'} the cited route",
+                   ("letter for letter" in reason) is (cid == "K-05"), reason[-200:])
+check_that("K-14 the log names the note that cites it", any(r.get("cited_by") == "cites" and r["decision"] == "allow" for r in kb.rows()),
+           kb.rows()[:1])
+for cid, pol, why in [
+    ("K-15", cited(drop="cited_capture"), "without the policy's cited_capture block"),
+    ("K-16", cited(cited_capture="  "), "with an empty terms basis"),
+    ("K-17", cited(**{"class": "landing_page"}), "with the class changed"),
+    ("K-18", dict(cited(), cited_capture={"surface": "browser_headless", "notes": [notes.as_posix() + "/absent/*/index.md"]}),
+     "with no note to read"),
+    ("K-19", dict(cited(), cited_capture={"surface": "browser_user", "notes": [notes.as_posix() + "/*/index.md"]}),
+     "with the policy naming the user's browser instead"),
+    ("K-28", dict(cited(), cited_capture={"surface": "browser_headless", "notes": 1}), "with a malformed notes value, not a crash"),
+]:
+    check_that(f"{cid} the K-01 call is denied again {why}", Box(policy=pol).run(PW, {"url": PAGE})[0])
+if live is not None:
+    granted = sorted(r["host"] for r in live["hosts"] if r.get("cited_capture"))
+    check_that("K-L every live row that grants a cited page is open and dated", bool(granted) and all(
+        r["class"] == "open" and r["cited_capture"][:4].isdigit() for r in live["hosts"] if r.get("cited_capture")), granted)
 
 before = (LIVE_LOG.stat().st_size if LIVE_LOG.exists() else -1, LIVE_RECEIPTS.stat().st_size if LIVE_RECEIPTS.exists() else -1)
 Box().run(WEBFETCH, {"url": "https://banned.example/x"})

@@ -102,6 +102,7 @@ def main() -> int:
         ("K1i", "verify/fetchsrc.py", [], r"0 broken"),
         ("K1j", "verify/staleclaim.py", [], r"0 broken"),
         ("K1k", "verify/citecheck.py", ["--offline"], r"0 broken — gate is calibrated"),
+        ("K1l", "verify/supportcheck.py", [], r"calibrated: 0 failed"),
     ):
         rc, out = run(["-I", str(LSE / rel), "--selftest", *extra])
         ok = rc == 0 and re.search(want, out) is not None

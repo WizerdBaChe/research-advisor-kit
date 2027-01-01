@@ -75,7 +75,6 @@ rules/tree-walk-reparse.md	origin-history
 rules/capability-default-on.md	origin-history
 ops/05-authority.md	origin-history
 ops/references/notice-lifecycle.md	origin-history
-references/writing-norms/claim-reach.md	origin-history
 references/writing-norms/paragraph-plan.md	origin-history
 skills/system-design/references/symptom-to-pattern.md	origin-history
 tools/archdiag/index.mjs	origin-tool
@@ -95,6 +94,33 @@ outputs/researcher-tw-borrow-review-2026-09-14.md	origin-history
 outputs/system-design-12lines-20261130/fetchrun/sources/manifest.json	origin-history
 outputs/system-design-12lines-20261130/fetchrun/待你開啟清單.md	origin-history
 reports/2026-08-03-scientific-research-guide-material-integration.md	origin-history
+
+# added at the v1.3.0 cut: cited by shipped text, not shipped. The two writing-norms files name the places where the
+# origin mounts them; most are other skills and rules of the origin install.
+skills/audience-fit/references/honest-data-readability.md	origin-history
+skills/audience-fit/SKILL.md	origin-history
+skills/paper-distill/references/claim-audit.md	origin-history
+skills/paper-distill/references/writing-craft.md	origin-history
+skills/paper-distill/references/output-spec.md	origin-history
+skills/paper-distill/assets/cards.schema.json	origin-history
+skills/paper-distill/assets/reading-record-template.md	origin-history
+skills/paper-story/references/talk-conventions.md	origin-history
+skills/paper-story/references/narrative-axis.md	origin-history
+skills/comsol-agent-pipeline/SKILL.md	origin-history
+skills/project-retrospective/references/output-templates.md	origin-history
+ops/60-record-templates.md	origin-history
+ops/references/gate-design.md	origin-history
+rules/reader-cold-read.md	origin-history
+rules/office-deck-build.md	origin-history
+rules/explainer-deliverables.md	origin-history
+tools/carriers/schema/explainer-1.schema.json	origin-tool
+tools/recall/recall.py	origin-tool
+tools/pending-items/	origin-tool
+hooks/codex_dispatch_guard.py	origin-history
+hooks/intake_guard.py	origin-history
+hooks/disk_floor_guard.py	origin-history
+hooks/tests/test_shellwords.py	origin-history
+adapt/host.toml	personal-data
 
 # The list above is checked at every release by the maintainer's path census against the origin tree: every path a shipped file
 # cites resolves in the repo, is listed here, or exists nowhere at the origin (a runtime output or an example name).

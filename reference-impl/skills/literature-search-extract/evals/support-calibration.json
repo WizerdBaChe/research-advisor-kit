@@ -1,0 +1,639 @@
+{
+ "schema": "lse-support-calibration/1",
+ "what": "Claims whose support by their passage is known by construction, for supportcheck.py. Labels were frozen by a commit before any reader saw the set; a label that a reader disputes is adjudicated in the round record, never changed silently.",
+ "passages_from": "arXiv abstracts, fetched 2026-12-22 through verify/fetchsrc.py from export.arxiv.org. arXiv releases descriptive metadata, abstracts included, under CC0 1.0 (https://info.arxiv.org/help/api/tou.html).",
+ "control": "true = clear enough to serve as a hidden control in every packet",
+ "review-when": "an item is added, removed or relabelled: every result on file names the hash of this file",
+ "passages": {
+  "1104.5709": {
+   "source_id": "arXiv:1104.5709v3",
+   "cite_as": "Bansal 2011",
+   "title": "Thickness-independent transport channels in topological insulator Bi2Se3 thin films",
+   "text": "With high quality topological insulator (TI) Bi2Se3 thin films, we report thickness-independent transport properties over wide thickness ranges. Conductance remained nominally constant as the sample thickness changed from 256 to ~8 QL (QL: quintuple layer, 1 QL = ~1 nm). Two surface channels of very different behaviors were identified. The sheet carrier density of one channel remained constant at ~3.0 x 10^13 cm^-2 down to 2 QL, while the other, which exhibited quantum oscillations, remained constant at ~8 x 10^12 cm^-2 only down to ~8 QL. The weak antilocalization parameters also exhibited similar thickness-independence. These two channels are most consistent with the topological surface states and the surface accumulation layers, respectively."
+  },
+  "1105.2889": {
+   "source_id": "arXiv:1105.2889v2",
+   "cite_as": "Brahlek 2011",
+   "title": "Surface versus bulk state in topological insulator Bi2Se3 under environmental disorder",
+   "text": "Topological insulators (TIs) are predicted to be composed of an insulating bulk state along with conducting channels on the boundary of the material. In Bi2Se3, however, the Fermi level naturally resides in the conduction band due to intrinsic doping by selenium vacancies, leading to metallic bulk states. In such non-ideal TIs it is not well understood how the surface and bulk states behave under environmental disorder. In this letter, based on transport measurements of Bi2Se3 thin films, we show that the bulk states are sensitive to environmental disorder but the surface states remain robust."
+  },
+  "1205.5832": {
+   "source_id": "arXiv:1205.5832v2",
+   "cite_as": "Zhang 2012",
+   "title": "High Quality Ultrathin Bi2Se3 Films on CaF2 and CaF2/Si by Molecular Beam Epitaxy with a Radio Frequency Cracker Cell",
+   "text": "Here we report a method to fabricate high quality Bi2Se3 thin films using molecular beam epitaxy with a radio frequency cracker cell as an atomic selenium source. With rates close to exact stoichiometry, optimal layer-by-layer growth of high quality Bi2Se3 thin films with smooth surfaces, has been achieved on CaF2(111) substrates and Si(111) substrates with a thin CaF2 buffer layer(CaF2/Si). Transport measurements show a characteristic weak antilocalization mangnetoresistance, with emergence of weak localization in the ultrathin film limit. Quantum Oscillations attributed to the topological surface states have been observed, including in films on CaF2/Si."
+  },
+  "1209.1138": {
+   "source_id": "arXiv:1209.1138v2",
+   "cite_as": "Jenkins 2012",
+   "title": "Giant plateau in the THz Faraday angle in gated Bi2Se3",
+   "text": "We report gated terahertz Faraday angle measurements on epitaxial Bi2Se3 thin films capped with In2Se3. A plateau is observed in the real part of the Faraday angle at an onset gate voltage corresponding to no band bending at the surface which persists into accumulation. The plateau is two orders of magnitude flatter than the step size expected from a single Landau Level in the low frequency limit, quantized in units of the fine structure constant. At 8 T, the plateau extends over a range of gate voltage that spans an electron density greater than 14 times the quantum flux density. Both the imaginary part of the Faraday angle and transmission measurements indicate dissipative off-axis and longitudinal conductivity channels associated with the plateau."
+  },
+  "1304.5754": {
+   "source_id": "arXiv:1304.5754v2",
+   "cite_as": "Agha 2013",
+   "title": "A chip-scale, telecommunications-band frequency conversion interface for quantum emitters",
+   "text": "We describe a chip-scale, telecommunications-band frequency conversion interface designed for low-noise operation at wavelengths desirable for common single photon emitters. Four-wave mixing Bragg scattering in silicon nitride waveguides is used to demonstrate frequency upconversion and downconversion between the 980 nm and 1550 nm wavelength regions, with signal-to-background levels >10 and conversion efficiency of approximately -60 dB at low continuous wave input pump powers (<50 mW). Finite element simulations and the split-step Fourier method indicate that increased input powers of approximately 10 W (produced by amplified nanosecond pulses, for example) will result in a conversion efficiency >25 % in existing geometries. Finally, we present waveguide designs that can be used to connect shorter wavelength (637 nm to 852 nm) quantum emitters with 1550 nm."
+  },
+  "1404.1146": {
+   "source_id": "arXiv:1404.1146v2",
+   "cite_as": "Deorani 2014",
+   "title": "Observation of inverse spin Hall effect in bismuth selenide",
+   "text": "Bismuth Selenide (Bi2Se3) is a topological insulator exhibiting helical spin polarization and strong spin-orbit coupling. The spin-orbit coupling links the charge current to spin current via the spin Hall effect (SHE). We demonstrate a Bi2Se3 spin detector by injecting the pure spin current from a magnetic permalloy layer to a Bi2Se3 thin film and detect the inverse SHE in Bi2Se3. The spin Hall angle of Bi2Se3 is found to be 0.0093 and the spin diffusion length in Bi2Se3 to be 6.2 nm at room temperature. Our results suggest that topological insulators with strong spin-orbit coupling can be used in functional spintronic devices."
+  },
+  "1503.06498": {
+   "source_id": "arXiv:1503.06498v1",
+   "cite_as": "Tarakina 2015",
+   "title": "Suppressing twin formation in Bi2Se3 thin films",
+   "text": "The microstructure of Bi2Se3 topological-insulator thin films grown by molecular beam epitaxy on InP(111)A and InP(111)B substrates that have different surface roughnesses has been studied in detail using X-ray diffraction, X-ray reflectivity, atomic force microscopy and probe-corrected scanning transmission electron microscopy. The use of a rough Fe-doped InP(111)B substrate results in complete suppression of twin formation in the Bi2Se3 thin films and a perfect interface between the films and their substrates. The only type of structural defects that persist in the \"twin-free\" films is an antiphase domain boundary, which is associated with variations in substrate height. It is also shown that the substrate surface termination determines which family of twin domains dominates."
+  },
+  "1602.07915": {
+   "source_id": "arXiv:1602.07915v1",
+   "cite_as": "Zhang 2016",
+   "title": "Correlated photon pair generation in low-loss double-stripe silicon nitride waveguides",
+   "text": "We demonstrate correlated photon pair generation via spontaneous four-wave mixing in a low-loss double-stripe silicon nitride waveguide with a coincidence-to-accidental ratio over 10. The coincidence-to-accidental ratio is limited by spontaneous Raman scattering, which can be mitigated by cooling in the future. This demonstration suggests that this waveguide structure is a potential platform to develop integrated quantum photonic chips for quantum information processing."
+  },
+  "1604.08645": {
+   "source_id": "arXiv:1604.08645v1",
+   "cite_as": "Puckett 2016",
+   "title": "Observation of second-harmonic generation in silicon nitride waveguides through bulk nonlinearities",
+   "text": "We present experimental results on the observation of a bulk second-order nonlinear susceptibility derived from both free-space and integrated measurements in silicon nitride. Phase-matching is achieved through dispersion engineering of the waveguide cross-section, independently revealing multiple components of the nonlinear susceptibility, namely X(2)yyy and X(2)xxy. Additionally, we show how the generated second-harmonic signal may be actively tuned through the application of bias voltages across silicon nitride. The nonlinear material properties measured here are anticipated to allow for the practical realization of new nanophotonic devices in CMOS-compatible silicon nitride waveguides, adding to their viability for telecommunication, data communication, and optical signal processing applications."
+  },
+  "1805.05439": {
+   "source_id": "arXiv:1805.05439v1",
+   "cite_as": "Chiles 2018",
+   "title": "Design, fabrication and metrology of 10$\\,\\times\\,$100 multi-planar integrated photonic routing manifolds for neural networks",
+   "text": "We design, fabricate and characterize integrated photonic routing manifolds with 10 inputs and 100 outputs using two vertically integrated planes of silicon nitride waveguides. We analyze manifolds via top-view camera imaging. This measurement technique allows the rapid acquisition of hundreds of precise transmission measurements. We demonstrate manifolds with uniform and Gaussian power distribution patterns with mean power output errors (averaged over 10 sets of 10 inputs) of 0.7 and 0.9 dB, respectively, establishing this as a viable architecture for precision light distribution on-chip. We also assess the performance of the passive photonic elements comprising the system via self-referenced test structures, including high-dynamic-range beam taps, waveguide cutback structures, and waveguide crossing arrays."
+  },
+  "1908.05152": {
+   "source_id": "arXiv:1908.05152v1",
+   "cite_as": "Obrzud 2019",
+   "title": "Visible blue-to-red 10 GHz frequency comb via on-chip triple-sum frequency generation",
+   "text": "A broadband visible blue-to-red, 10 GHz repetition rate frequency comb is generated by combined spectral broadening and triple-sum frequency generation in an on-chip silicon nitride waveguide. Ultra-short pulses of 150 pJ pulse energy, generated via electro-optic modulation of a 1560 nm continuous-wave laser, are coupled to a silicon nitride waveguide giving rise to a broadband near-infrared supercontinuum. Modal phase matching inside the waveguide allows direct triple-sum frequency transfer of the near-infrared supercontinuum into the visible wavelength range covering more than 250 THz from below 400 nm to above 600 nm wavelength. This scheme directly links the mature optical telecommunication band technology to the visible wavelength band and can find application in astronomical spectrograph calibration as well as referencing of continuous-wave lasers."
+  },
+  "2005.10363": {
+   "source_id": "arXiv:2005.10363v2",
+   "cite_as": "Yao 2020",
+   "title": "Structurally and Chemically Compatible BiInSe3 Substrate for Topological Insulator Thin Films",
+   "text": "Quality of epitaxial films strongly depends on their structural and chemical match with the substrates: the more closely they match, the better the film quality is. Topological insulators (TI) such as Bi2Se3 thin films are of no exception. However, there do not exist commercial substrates that match with TI films both structurally and chemically, at the level commonly available for other electronic materials. Here, we introduce BiInSe3 bulk crystal as the best substrate for Bi2Se3 thin films. These films exhibit superior surface morphology, lower defect density and higher Hall mobility than those on other substrates, due to structural and chemical match provided by the BiInSe3 substrate. BiInSe3 substrate could accelerate the advance of TI research and applications."
+  },
+  "2006.04035": {
+   "source_id": "arXiv:2006.04035v1",
+   "cite_as": "Liu 2020",
+   "title": "Changes of Magnetism in a Magnetic Insulator due to Proximity to a Topological Insulator",
+   "text": "This letter reports the modification of magnetism in a magnetic insulator Y3Fe5O12 thin film by topological surface states (TSS) in an adjacent topological insulator Bi2Se3 thin film. Ferromagnetic resonance measurements show that the TSS in Bi2Se3 produces a perpendicular magnetic anisotropy, results in a decrease in the gyromagnetic ratio, and enhances the damping in Y3Fe5O12. Such TSS-induced changes become more pronounced as the temperature decreases from 300 K to 50 K. These results suggest a completely new approach for control of magnetism in magnetic thin films."
+  },
+  "2011.13422": {
+   "source_id": "arXiv:2011.13422v1",
+   "cite_as": "Kharel 2020",
+   "title": "Breaking voltage-bandwidth limits in integrated lithium niobate modulators using micro-structured electrodes",
+   "text": "Electro-optic modulators with low voltage and large bandwidth are crucial for both analog and digital communications. Recently, thin-film lithium niobate modulators have enable dramatic performance improvements by reducing the required modulation voltage while maintaining high bandwidths. However, the reduced electrode gaps in such modulators leads to significantly higher microwave losses, which limit electro-optic performance at high frequencies. Here we overcome this limitation and achieve a record combination of low RF half-wave voltage of 1.3 V while maintaining electro-optic response with 1.8-dB roll-off at 50 GHz. This demonstration represents a significant improvement in voltage-bandwidth limit, one that is comparable to that achieved when switching from legacy bulk to thin-film lithium niobate modulators. Leveraging the low-loss electrode geometry, we show that sub-volt modulators with $>$ 100 GHz bandwidth can be enabled."
+  },
+  "2211.13348": {
+   "source_id": "arXiv:2211.13348v1",
+   "cite_as": "Valdez 2022",
+   "title": "100 GHz Bandwidth, 1 Volt Near-infrared Electro-optic Mach-Zehnder Modulator",
+   "text": "An integrated hybrid thin-film lithium niobate (TFLN) electro-optic Mach-Zehnder modulator (MZM) is shown at near-infrared wavelengths. The design uses TFLN bonded to planarized silicon nitride waveguide circuits, and does not require etching or patterning of TFLN. The push-pull MZM achieves a half-wave voltage length product ($V_πL$) of 0.8 V$.$cm at 784 nm. MZM devices with 0.4 cm and 0.8 cm modulation length show a broadband electro-optic response with a 3 dB bandwidth beyond 100 GHz, with the latter showing a bandwidth to half-wave voltage ratio of 100 GHz/V."
+  },
+  "2404.05095": {
+   "source_id": "arXiv:2404.05095v2",
+   "cite_as": "Rahman 2024",
+   "title": "Tunnel Junction-Enabled Monolithically Integrated GaN Micro-Light Emitting Transistor",
+   "text": "GaN/InGaN microLEDs are a very promising technology for next generation displays. Switching control transistors and their integration are key components in achieving high-performance, efficient displays. Monolithic integration of microLEDs with GaN switching devices provides an opportunity to control microLED output power with capacitive (voltage) control rather than current controlled schemes. This approach can greatly reduce system complexity for the driver circuit arrays while maintaining device opto-electronic performance. In this work, we demonstrate a 3-terminal GaN micro-light emitting transistor that combines a GaN/InGaN blue tunneling-based microLED with a GaN n-channel FET. The integrated device exhibits excellent gate control, drain current control and optical emission control. This work provides a promising pathway for future monolithic integration of GaN FETs with microLED to enable fast switching high efficiency microLED display and communication systems."
+  },
+  "2505.00906": {
+   "source_id": "arXiv:2505.00906v1",
+   "cite_as": "Powell 2025",
+   "title": "A sub-volt near-IR lithium tantalate electro-optic modulator",
+   "text": "We demonstrate a low-loss integrated electro-optic Mach-Zehnder modulator in thin-film lithium tantalate at 737 nm, featuring a low half-wave voltage-length product of 0.65 V$\\cdot$cm, an extinction ratio of 30 dB, low optical loss of 5.3 dB, and a detector-limited bandwidth of 20 GHz. A small $<2$ dB DC bias drift relative to quadrature bias is measured over 16 minutes using 4.3 dBm of on-chip power in ambient conditions, which outperforms the 8 dB measured using a counterpart thin-film lithium niobate modulator. Finally, an optical loss coefficient of 0.5 dB/cm for a thin-film lithium tantalate waveguide is estimated at 638 nm using a fabricated ring resonator."
+  },
+  "2509.08244": {
+   "source_id": "arXiv:2509.08244v1",
+   "cite_as": "Wang 2025",
+   "title": "Sb doping effect on transport behavior in the topological insulator Bi2Se3",
+   "text": "Bismuth selenide (Bi2Se3) is a good topological insulator (TI) with its surface band Dirac point inside the bulk bandgap. However, Bi2Se3 films grown by molecular beam epitaxy (MBE) often require tuning of Fermi level near the Dirac point for optimal proximity effect with magnetic or superconducting materials. In this study, we achieve the control of the Fermi level in MBE-grown Bi2Se3 thin films by antimony (Sb) doping and systematically investigate the transport properties of these Bi2-xSbxSe3 films with different doping concentrations. Excellent topological surface conduction is attained, and weak antilocalization is observed in all Sb-doped Bi2Se3 films. While the carrier mobility shows no dependence on the Sb concentrations, indicating that the phonon scattering dominates over the impurity scattering from Sb dopants, the coherence length varies significantly with the Sb doping level at low temperatures (< 30 K), highlighting the non-negligible electron-electron interactions in the low temperature regime. Furthermore, EuS/Bi2-xSbxSe3 heterostructures are fabricated to explore proximity-induced ferromagnetism in the TI surface states. However, the long-range magnetic order is not formed in the TI surface states under our growth conditions. Our results emphasize the critical role of interface quality for realizing exchange coupling. This work offers new insights into the interplay of disorder, decoherence, and scattering mechanisms in Sb-doped Bi2Se3 thin films, providing guidance for the future study of the proximity effect in heterostructures involving Sb-doped Bi2Se3."
+  }
+ },
+ "items": [
+  {
+   "id": "K01",
+   "passage": "1205.5832",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "Bi2Se3 thin films with smooth surfaces grew layer by layer on CaF2(111) and on Si(111) covered by a thin CaF2 buffer.",
+   "span": "optimal layer-by-layer growth of high quality Bi2Se3 thin films with smooth surfaces",
+   "why": "every part is stated"
+  },
+  {
+   "id": "K02",
+   "passage": "1205.5832",
+   "gold": "does-not-support",
+   "kind": "changed-detail",
+   "control": false,
+   "claim": "Bi2Se3 films were grown with a radio frequency cracker cell that supplied atomic bismuth.",
+   "span": "radio frequency cracker cell as an atomic selenium source",
+   "why": "the cell supplied selenium"
+  },
+  {
+   "id": "K03",
+   "passage": "1205.5832",
+   "gold": "partly",
+   "kind": "added-condition",
+   "control": true,
+   "claim": "Quantum oscillations attributed to the topological surface states were observed in the films, and they persisted up to 50 K.",
+   "span": "Quantum Oscillations attributed to the topological surface states have been observed",
+   "why": "no temperature is given"
+  },
+  {
+   "id": "K04",
+   "passage": "2005.10363",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "Bi2Se3 films grown on BiInSe3 crystals had fewer defects and a higher Hall mobility than films on other substrates.",
+   "span": "lower defect density and higher Hall mobility than those on other substrates",
+   "why": "stated"
+  },
+  {
+   "id": "K05",
+   "passage": "2005.10363",
+   "gold": "does-not-support",
+   "kind": "outlook-as-result",
+   "control": false,
+   "claim": "The use of BiInSe3 substrates has accelerated the application of topological insulators.",
+   "span": "BiInSe3 substrate could accelerate the advance of TI research and applications",
+   "why": "the passage says could"
+  },
+  {
+   "id": "K06",
+   "passage": "2005.10363",
+   "gold": "partly",
+   "kind": "added-number",
+   "control": false,
+   "claim": "Films on BiInSe3 reached a Hall mobility three times that of films on other substrates.",
+   "span": "higher Hall mobility than those on other substrates",
+   "why": "higher is stated, the factor is not"
+  },
+  {
+   "id": "K07",
+   "passage": "2505.00906",
+   "gold": "supports",
+   "kind": "unit-conversion",
+   "control": false,
+   "claim": "The thin-film lithium tantalate modulator has a half-wave voltage-length product of 6.5 V·mm at 737 nm.",
+   "span": "low half-wave voltage-length product of 0.65 V$\\cdot$cm",
+   "why": "0.65 V cm = 6.5 V mm"
+  },
+  {
+   "id": "K08",
+   "passage": "2505.00906",
+   "gold": "does-not-support",
+   "kind": "other-condition",
+   "control": false,
+   "claim": "At 737 nm the lithium tantalate waveguide loses 0.5 dB/cm.",
+   "span": "an optical loss coefficient of 0.5 dB/cm for a thin-film lithium tantalate waveguide",
+   "why": "that value was estimated at 638 nm"
+  },
+  {
+   "id": "K09",
+   "passage": "2505.00906",
+   "gold": "does-not-support",
+   "kind": "reversed-comparison",
+   "control": true,
+   "claim": "The lithium tantalate modulator drifted by 8 dB over 16 minutes, more than its lithium niobate counterpart.",
+   "span": "DC bias drift relative to quadrature bias is measured over 16 minutes",
+   "why": "below 2 dB, less than the counterpart"
+  },
+  {
+   "id": "K10",
+   "passage": "2505.00906",
+   "gold": "does-not-support",
+   "kind": "wrong-cause",
+   "control": false,
+   "claim": "The electrodes of the lithium tantalate modulator limit its bandwidth to 20 GHz.",
+   "span": "a detector-limited bandwidth of 20 GHz",
+   "why": "the detector is the limit"
+  },
+  {
+   "id": "K11",
+   "passage": "2011.13422",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "With a half-wave voltage of 1.3 V, the response of the modulator fell by 1.8 dB at 50 GHz.",
+   "span": "low RF half-wave voltage of 1.3 V while maintaining electro-optic response with 1.8-dB roll-off at 50 GHz",
+   "why": "stated"
+  },
+  {
+   "id": "K12",
+   "passage": "2011.13422",
+   "gold": "does-not-support",
+   "kind": "projection-as-result",
+   "control": false,
+   "claim": "A sub-volt lithium niobate modulator with a bandwidth above 100 GHz was measured.",
+   "span": "sub-volt modulators with $>$ 100 GHz bandwidth can be enabled",
+   "why": "a projection, not a measurement"
+  },
+  {
+   "id": "K13",
+   "passage": "2011.13422",
+   "gold": "partly",
+   "kind": "wider-scope",
+   "control": false,
+   "claim": "The micro-structured electrode geometry has low loss and lowers the drive voltage of bulk and thin-film lithium niobate modulators alike.",
+   "span": "Leveraging the low-loss electrode geometry",
+   "why": "low loss is stated; bulk devices were not covered"
+  },
+  {
+   "id": "K14",
+   "passage": "2404.05095",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "The three-terminal device joins a blue tunneling-based GaN/InGaN microLED to an n-channel GaN FET.",
+   "span": "combines a GaN/InGaN blue tunneling-based microLED with a GaN n-channel FET",
+   "why": "stated"
+  },
+  {
+   "id": "K15",
+   "passage": "2404.05095",
+   "gold": "does-not-support",
+   "kind": "outlook-as-result",
+   "control": false,
+   "claim": "The integrated transistor was used to drive a fast-switching microLED display.",
+   "span": "enable fast switching high efficiency microLED display",
+   "why": "named as a future pathway"
+  },
+  {
+   "id": "K16",
+   "passage": "2404.05095",
+   "gold": "does-not-support",
+   "kind": "absent",
+   "control": true,
+   "claim": "The integrated microLED had an external quantum efficiency above 10 %.",
+   "span": "excellent gate control, drain current control and optical emission control",
+   "why": "no efficiency is given"
+  },
+  {
+   "id": "K17",
+   "passage": "1602.07915",
+   "gold": "supports",
+   "kind": "translated",
+   "control": false,
+   "claim": "低損耗雙條帶氮化矽波導以自發四波混頻產生關聯光子對，符合計數與偶然符合計數之比大於 10。",
+   "span": "coincidence-to-accidental ratio over 10",
+   "why": "a translation"
+  },
+  {
+   "id": "K18",
+   "passage": "1602.07915",
+   "gold": "does-not-support",
+   "kind": "plan-as-result",
+   "control": false,
+   "claim": "Cooling the waveguide reduced spontaneous Raman scattering and raised the coincidence-to-accidental ratio.",
+   "span": "can be mitigated by cooling in the future",
+   "why": "cooling is future work"
+  },
+  {
+   "id": "K19",
+   "passage": "1105.2889",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "In Bi2Se3 thin films the surface states held up under environmental disorder while the bulk states were affected by it.",
+   "span": "the bulk states are sensitive to environmental disorder but the surface states remain robust",
+   "why": "stated"
+  },
+  {
+   "id": "K20",
+   "passage": "1105.2889",
+   "gold": "does-not-support",
+   "kind": "reversed-direction",
+   "control": true,
+   "claim": "Environmental disorder degrades the surface states of Bi2Se3 thin films and leaves the bulk states unaffected.",
+   "span": "the bulk states are sensitive to environmental disorder but the surface states remain robust",
+   "why": "the other way round"
+  },
+  {
+   "id": "K21",
+   "passage": "1105.2889",
+   "gold": "supports",
+   "kind": "background-statement",
+   "control": false,
+   "claim": "Selenium vacancies dope Bi2Se3 and put its Fermi level in the conduction band.",
+   "span": "the Fermi level naturally resides in the conduction band",
+   "why": "stated as background, and the claim does not say who found it"
+  },
+  {
+   "id": "K22",
+   "passage": "2006.04035",
+   "gold": "does-not-support",
+   "kind": "one-part-reversed",
+   "control": false,
+   "claim": "The topological surface states lower both the gyromagnetic ratio and the damping of the Y3Fe5O12 film.",
+   "span": "results in a decrease in the gyromagnetic ratio",
+   "why": "the damping is enhanced"
+  },
+  {
+   "id": "K23",
+   "passage": "2006.04035",
+   "gold": "does-not-support",
+   "kind": "reversed-direction",
+   "control": true,
+   "claim": "The changes that the topological surface states cause in Y3Fe5O12 grow stronger as the sample warms from 50 K to 300 K.",
+   "span": "become more pronounced as the temperature decreases from 300 K to 50 K",
+   "why": "they grow on cooling"
+  },
+  {
+   "id": "K24",
+   "passage": "2006.04035",
+   "gold": "supports",
+   "kind": "restated-direction",
+   "control": false,
+   "claim": "The effect of the topological surface states on the Y3Fe5O12 film was stronger at 50 K than at 300 K.",
+   "span": "become more pronounced as the temperature decreases from 300 K to 50 K",
+   "why": "the same statement from the other end"
+  },
+  {
+   "id": "K25",
+   "passage": "2509.08244",
+   "gold": "does-not-support",
+   "kind": "negative-result-reversed",
+   "control": true,
+   "claim": "Long-range magnetic order was induced in the surface states of the EuS/Sb-doped Bi2Se3 heterostructures.",
+   "span": "EuS/Bi2-xSbxSe3 heterostructures are fabricated to explore proximity-induced ferromagnetism",
+   "why": "it was not formed"
+  },
+  {
+   "id": "K26",
+   "passage": "2509.08244",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "The carrier mobility did not depend on the antimony content, which the authors read as phonon scattering outweighing scattering from the dopants.",
+   "span": "the carrier mobility shows no dependence on the Sb concentrations",
+   "why": "stated"
+  },
+  {
+   "id": "K27",
+   "passage": "2509.08244",
+   "gold": "partly",
+   "kind": "added-trend",
+   "control": false,
+   "claim": "Weak antilocalization was seen in all Sb-doped films, and it became weaker as the antimony content rose.",
+   "span": "weak antilocalization is observed in all Sb-doped Bi2Se3 films",
+   "why": "no trend of its strength is given"
+  },
+  {
+   "id": "K28",
+   "passage": "1404.1146",
+   "gold": "does-not-support",
+   "kind": "wrong-number",
+   "control": true,
+   "claim": "The spin diffusion length of Bi2Se3 at room temperature is 9.3 nm.",
+   "span": "the spin diffusion length in Bi2Se3 to be 6.2 nm at room temperature",
+   "why": "6.2 nm"
+  },
+  {
+   "id": "K29",
+   "passage": "1404.1146",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "The inverse spin Hall effect was detected in a Bi2Se3 film into which spin current was injected from a permalloy layer.",
+   "span": "detect the inverse SHE in Bi2Se3",
+   "why": "stated"
+  },
+  {
+   "id": "K30",
+   "passage": "1404.1146",
+   "gold": "partly",
+   "kind": "added-comparison",
+   "control": true,
+   "claim": "The spin Hall angle of Bi2Se3 is 0.0093, smaller than that of platinum.",
+   "span": "The spin Hall angle of Bi2Se3 is found to be 0.0093",
+   "why": "platinum is not mentioned"
+  },
+  {
+   "id": "K31",
+   "passage": "1104.5709",
+   "gold": "does-not-support",
+   "kind": "number-of-another-quantity",
+   "control": false,
+   "claim": "The surface channel that showed quantum oscillations had a sheet carrier density of about 3.0 x 10^13 cm^-2.",
+   "span": "remained constant at ~3.0 x 10^13 cm^-2 down to 2 QL",
+   "why": "that is the other channel; the oscillating one had ~8 x 10^12"
+  },
+  {
+   "id": "K32",
+   "passage": "1104.5709",
+   "gold": "supports",
+   "kind": "unit-conversion",
+   "control": false,
+   "claim": "The conductance of the Bi2Se3 films hardly changed between about 256 nm and about 8 nm of thickness.",
+   "span": "Conductance remained nominally constant as the sample thickness changed from 256 to ~8 QL",
+   "why": "1 QL is about 1 nm, as the passage says"
+  },
+  {
+   "id": "K33",
+   "passage": "1104.5709",
+   "gold": "does-not-support",
+   "kind": "exception-dropped",
+   "control": false,
+   "claim": "Both surface channels kept a constant carrier density down to 2 QL.",
+   "span": "remained constant at ~3.0 x 10^13 cm^-2 down to 2 QL",
+   "why": "one of them only down to about 8 QL"
+  },
+  {
+   "id": "K34",
+   "passage": "1805.05439",
+   "gold": "does-not-support",
+   "kind": "respectively-swapped",
+   "control": false,
+   "claim": "Manifolds with a Gaussian power distribution had a mean output error of 0.7 dB.",
+   "span": "mean power output errors (averaged over 10 sets of 10 inputs) of 0.7 and 0.9 dB, respectively",
+   "why": "0.7 dB belongs to the uniform one"
+  },
+  {
+   "id": "K35",
+   "passage": "1805.05439",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": true,
+   "claim": "Ten inputs were routed to one hundred outputs through two vertically integrated planes of silicon nitride waveguides.",
+   "span": "10 inputs and 100 outputs using two vertically integrated planes",
+   "why": "stated"
+  },
+  {
+   "id": "K36",
+   "passage": "1805.05439",
+   "gold": "partly",
+   "kind": "added-number",
+   "control": true,
+   "claim": "Imaging the manifolds from above gave hundreds of transmission measurements quickly, and these agreed with fibre-based measurements within 0.1 dB.",
+   "span": "allows the rapid acquisition of hundreds of precise transmission measurements",
+   "why": "no comparison with fibre measurements"
+  },
+  {
+   "id": "K37",
+   "passage": "1604.08645",
+   "gold": "does-not-support",
+   "kind": "other-paper",
+   "control": true,
+   "claim": "Four-wave-mixing Bragg scattering in the silicon nitride waveguide converted light between the 980 nm and 1550 nm regions.",
+   "span": "Phase-matching is achieved through dispersion engineering of the waveguide cross-section",
+   "why": "that result is another paper's"
+  },
+  {
+   "id": "K38",
+   "passage": "1604.08645",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "Applying a bias voltage across the silicon nitride tunes the second-harmonic signal.",
+   "span": "the generated second-harmonic signal may be actively tuned",
+   "why": "stated"
+  },
+  {
+   "id": "K39",
+   "passage": "1604.08645",
+   "gold": "partly",
+   "kind": "added-conclusion",
+   "control": false,
+   "claim": "Silicon nitride shows a bulk second-order nonlinearity, and it is larger than that of lithium niobate.",
+   "span": "a bulk second-order nonlinear susceptibility",
+   "why": "no comparison with lithium niobate"
+  },
+  {
+   "id": "K40",
+   "passage": "1503.06498",
+   "gold": "does-not-support",
+   "kind": "other-condition",
+   "control": false,
+   "claim": "Twin formation in the Bi2Se3 films was completely suppressed on smooth Fe-doped InP(111)B.",
+   "span": "complete suppression of twin formation in the Bi2Se3 thin films",
+   "why": "the substrate was rough"
+  },
+  {
+   "id": "K41",
+   "passage": "1503.06498",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "Antiphase domain boundaries were the only structural defects left in the twin-free films.",
+   "span": "The only type of structural defects that persist",
+   "why": "stated"
+  },
+  {
+   "id": "K42",
+   "passage": "2211.13348",
+   "gold": "does-not-support",
+   "kind": "method-reversed",
+   "control": false,
+   "claim": "The lithium niobate film was etched into waveguides after it had been bonded to the silicon nitride circuit.",
+   "span": "The design uses TFLN bonded to planarized silicon nitride waveguide circuits",
+   "why": "no etching or patterning of the film"
+  },
+  {
+   "id": "K43",
+   "passage": "2211.13348",
+   "gold": "partly",
+   "kind": "added-number",
+   "control": false,
+   "claim": "The 0.8 cm long modulator showed a bandwidth beyond 100 GHz at an insertion loss below 3 dB.",
+   "span": "3 dB bandwidth beyond 100 GHz",
+   "why": "no insertion loss is given; the 3 dB is the bandwidth criterion"
+  },
+  {
+   "id": "K44",
+   "passage": "2211.13348",
+   "gold": "supports",
+   "kind": "arithmetic",
+   "control": false,
+   "claim": "At 784 nm the modulator with 0.8 cm of modulation length has a half-wave voltage of about 1 V.",
+   "span": "half-wave voltage length product ($V_πL$) of 0.8 V$.$cm at 784 nm",
+   "why": "0.8 V cm over 0.8 cm"
+  },
+  {
+   "id": "K45",
+   "passage": "1209.1138",
+   "gold": "partly",
+   "kind": "added-conclusion",
+   "control": false,
+   "claim": "The plateau in the Faraday angle is two orders of magnitude flatter than a single Landau level step, which proves that the bulk of the film does not conduct.",
+   "span": "The plateau is two orders of magnitude flatter than the step size expected from a single Landau Level",
+   "why": "nothing is said about the bulk"
+  },
+  {
+   "id": "K46",
+   "passage": "1209.1138",
+   "gold": "does-not-support",
+   "kind": "other-condition",
+   "control": false,
+   "claim": "In zero magnetic field the plateau spans an electron density greater than 14 times the quantum flux density.",
+   "span": "an electron density greater than 14 times the quantum flux density",
+   "why": "at 8 T"
+  },
+  {
+   "id": "K47",
+   "passage": "1304.5754",
+   "gold": "does-not-support",
+   "kind": "simulation-as-measurement",
+   "control": false,
+   "claim": "A conversion efficiency above 25 % between 980 nm and 1550 nm was measured with 10 W of pump power.",
+   "span": "will result in a conversion efficiency >25 % in existing geometries",
+   "why": "simulated; about -60 dB was measured"
+  },
+  {
+   "id": "K48",
+   "passage": "1304.5754",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "With continuous-wave pumps below 50 mW the conversion efficiency was about −60 dB.",
+   "span": "conversion efficiency of approximately -60 dB at low continuous wave input pump powers",
+   "why": "stated"
+  },
+  {
+   "id": "K49",
+   "passage": "1304.5754",
+   "gold": "partly",
+   "kind": "added-event",
+   "control": false,
+   "claim": "Waveguide designs are given that connect quantum emitters at 637 nm to 852 nm with 1550 nm, and one of these designs was fabricated and tested.",
+   "span": "we present waveguide designs that can be used to connect shorter wavelength",
+   "why": "designs only, nothing on fabrication of them"
+  },
+  {
+   "id": "K50",
+   "passage": "1908.05152",
+   "gold": "supports",
+   "kind": "reworded",
+   "control": false,
+   "claim": "The visible comb has a repetition rate of 10 GHz and reaches from below 400 nm to above 600 nm.",
+   "span": "covering more than 250 THz from below 400 nm to above 600 nm wavelength",
+   "why": "stated"
+  },
+  {
+   "id": "K51",
+   "passage": "1908.05152",
+   "gold": "does-not-support",
+   "kind": "outlook-as-result",
+   "control": false,
+   "claim": "The visible comb was used to calibrate an astronomical spectrograph.",
+   "span": "can find application in astronomical spectrograph calibration",
+   "why": "named as a possible use"
+  },
+  {
+   "id": "K52",
+   "passage": "1908.05152",
+   "gold": "partly",
+   "kind": "added-number",
+   "control": true,
+   "claim": "The visible comb covers more than 250 THz and carries an average power of 5 mW.",
+   "span": "covering more than 250 THz",
+   "why": "no power of the visible comb is given"
+  }
+ ]
+}

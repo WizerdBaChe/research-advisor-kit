@@ -104,6 +104,32 @@ to it, do not reset it):
                  trigger of FP-10 met). CLEARED by pass 3: `\.dataset\.key` is
                  excluded; a bare `dataset.key` file name still denies.
                  Pass 3 by user ruling 2026-11-09 (decision sheet B1).
+ 13. 2026-12-20..23  two names in Python code that are no file (ts 1796494368,
+                 1797150768, 1798039309: the path function of pending.py;
+                 ts 1798037890: shapely's bounding-polygon attribute). CLEARED
+                 2026-12-24 by user ruling (sheet item N4), those two spellings
+                 only: `pending.key(` as a call on a name or a string, `.envelope`
+                 behind `)` or `]` and alone. The bare `pending.key`, `.envelope`
+                 as a file name and every longer name around it still deny.
+ 14. 2026-12-23  the public licence-id field of a repository search, named in a
+                 `gh search ... --jq '...'` filter (row 8ecac5). CLEARED
+                 2026-12-25 by user ruling, that spelling only: the field alone,
+                 inside the single-quoted filter of a `gh search` statement,
+                 where it is a property access. Anywhere else, with a double
+                 quote directly beside it, and for every other name inside such
+                 a filter it still denies. A search inside `"$(...)"` denies too.
+ 15. 2026-12-25..29  four `.key` members of program text: the calls
+                 `suite_results.key(`, `this.key()`, `top.key(k)` and the field
+                 `item.key` in a heredoc (ts 1798180136, 1798384887, 1798523759,
+                 1798552597). CLEARED 2026-12-30 by user ruling (weekly sheet
+                 20261229 N1) for Python on stdin only (strip_code_fields): the
+                 language's own parser separates an attribute from a string. Two
+                 drafts that judged by the characters around the name were
+                 dropped the same day: their reviews got real reads through
+                 (`curl -K -`, a .ps1 file, a one-line triple-quoted string).
+                 STILL DENIED on purpose: JavaScript, and program text written
+                 to a file by `cat >`, since no parser here reads them; the Write
+                 tool is the way for those.
   Numbering is the order of logging: FP-6..8 happened before FP-4/5 but sat
   only in telemetry/hook-false-positives.jsonl until 2026-10-04.
 
@@ -249,7 +275,9 @@ SECRET_TOKEN = re.compile(
             # `.environ` / `.environment` are code members (`__import__('os').environ`,
             # a jq `.environment` field), never a credential convention; left out
             # 2026-11-20 at 7 backtest hits once `)` and `+` could precede a name.
-            \.env(?!iron)(?!\.(?:example|sample|template)\b)[\w.-]*
+            # `.envelope` of a call or an index (`Polygon(p).envelope`, a geometry's bounding
+            # polygon) is one too, FP-13, 2026-12-24; a file of that name follows neither bracket.
+            \.env(?!iron)(?!(?<=[)\]]\.env)elope(?![\w.-]))(?!\.(?:example|sample|template)\b)[\w.-]*
           | [\w.-]*\.(?:pem|p12|pfx|jks|keystore)
           # `.key` needs a stem of 3+ chars OR a path separator before it.
           # Narrowed 2026-08-27 (FP-3): a bare `[\w.-]*\.key` matched the SQL
@@ -261,7 +289,10 @@ SECRET_TOKEN = re.compile(
           # this one branch keeps a context condition (see credential_name).
           # The "OR a path separator" half was in this comment but not in the
           # pattern until 2026-11-20: `pki/ca.key` passed.
-          | (?P<key>(?:[\w.-]{3,}|(?<=[\\/])[\w.-]{1,2})(?<!\w\.dataset)\.key)
+          # Narrowed 2026-12-24 (FP-13): the call `pending.key(<name or string>` is the path
+          # function of tools/pending-items; the bare name, one behind a folder, a numbered copy
+          # `pending.key(1)`, and any other `<name>.key(` outside strip_code_fields, still denies.
+          | (?P<key>(?!(?<![\\/])pending\.key\(['"A-Za-z_])(?:[\w.-]{3,}|(?<=[\\/])[\w.-]{1,2})(?<!\w\.dataset)\.key)
           | credentials?\.json
           | secrets?\.json
           | token\.json
@@ -582,6 +613,61 @@ def cred_grep_command(text: str) -> str | None:
     return m.group(0)
 
 
+# The filter operand of `gh search` (FP-14). The scan runs left to right and takes every other
+# quoted word and escaped character whole (the last three branches), so a `gh search` that is
+# itself text inside quotes is not seen as a statement as long as the quotes before it pair up
+# (a lone apostrophe in a comment shifts them: residue R5). Inside the statement a backslash ends
+# the match: it could shift the quote pairing against the shell's. The filter is single-quoted
+# only: a double-quoted word can hold `$(...)`.
+GH_SEARCH_FILTER = re.compile(
+    r"""(?P<gh>(?:^|[;&|\n(])\s{0,20}gh\ +search\ (?:'[^'\n]*'|"[^"\\\n]*"|[^'"\\|;&<>()`\n]){0,400}?
+        (?<=\ )(?:--jq|-q)[ =]'[^'\n]*')
+      | '[^']*' | "(?:[^"\\]|\\.)*" | \\.""",
+    re.VERBOSE | re.DOTALL,
+)
+# The field, not a path part, and not with a jq string's quote directly beside it.
+LICENCE_FIELD = re.compile(r"""(?<![\w./\\"-])\.license\.key(?![\w./\\"-])""")
+
+
+def strip_licence_field(command: str) -> str:
+    """`command` with the licence-id field blanked inside the jq filter of a `gh search`."""
+    def blank(m):
+        if m.group("gh") is None:
+            return m.group(0)
+        cut = m.group(0).rindex("'", 0, -1)            # the filter is the last quoted word
+        return m.group(0)[:cut] + LICENCE_FIELD.sub(" ", m.group(0)[cut:])
+    return GH_SEARCH_FILTER.sub(blank, command)
+
+
+# A `.key` attribute in a Python program (FP-15, user ruling 2026-12-30, sheet item N1). Python's own parser
+# says what is code and what is a string, so nothing here guesses from the characters around a name. It is an
+# allowlist: the command's FIRST heredoc, quoted, fed to a `python -` that starts its own statement and ends
+# the line, with a body that parses; the attribute accesses of that body are blanked, all else is read as before.
+_PYTHON_STDIN = re.compile(
+    r"""(?P<before>[^<#`\\]*(?:\n|;|&&))?\ *
+        python(?:3|\.exe)?(?:\ +-(?:X\ *utf8|[BIu]))*\ +-\ *<<\ *'(?P<end>\w+)'\ *\r?\n(?P<body>.*?\n)(?P=end)\r?(?:\n|\Z)""",
+    re.VERBOSE | re.DOTALL,
+)
+
+
+def strip_code_fields(command: str) -> str:
+    """`command` with the `.key` attribute accesses of a Python program on stdin blanked."""
+    m = _PYTHON_STDIN.match(command) if ".key" in command else None
+    if not m or any((m["before"] or "").count(q) % 2 for q in "\"'"):
+        return command
+    import ast
+    try:
+        nodes = [n for n in ast.walk(ast.parse(m["body"])) if isinstance(n, ast.Attribute) and n.attr == "key"]
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return command                                 # no program this parser reads: all of it is judged as text
+    lines = [ln.encode("utf-8") for ln in m["body"].split("\n")]
+    for n in nodes:                                    # offsets are bytes of the UTF-8 line; same length kept
+        ln, end = lines[n.end_lineno - 1], n.end_col_offset
+        if ln[end - 4:end] == b".key":
+            lines[n.end_lineno - 1] = ln[:end - 4] + b"    " + ln[end:]
+    return command[:m.start("body")] + b"\n".join(lines).decode("utf-8") + command[m.end("body"):]
+
+
 def hit(text: str) -> str | None:
     if not text:
         return None
@@ -752,7 +838,7 @@ def main() -> None:
         command = str(tool_input.get("command") or "")
         if OVERRIDE in command:
             sys.exit(0)
-        name = hit(" " + strip_name_patterns(command))
+        name = hit(" " + strip_name_patterns(strip_licence_field(strip_code_fields(command))))
         if name:
             deny(f"Command denied by secret_file_guard, a local PreToolUse hook "
                  f"(not file or page content). It references {name}, which "
