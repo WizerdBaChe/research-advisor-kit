@@ -88,7 +88,7 @@
 把下面這段貼給 Claude Code（或其他能讀檔、跑 Python 的 agent）：
 
 ```text
-請讀 https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.3.0 的 AGENTS.md（固定用 v1.3.0 這個版本，不要用 main），照它的步驟：
+請讀 https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.3.1 的 AGENTS.md（固定用 v1.3.1 這個版本，不要用 main），照它的步驟：
 1. 先跑 verify/run_controls.py，把結果和 verify/controls_run.txt 對照後告訴我；
 2. 列出 docs/BUILD-SPEC.md §8 裡要對應到我環境的設定（資料夾、環境變數、兩個 hook 的註冊），等我確認；
 3. 確認後把兩個 skill、hook 和工具裝進我的 ~/.claude。
@@ -157,8 +157,9 @@ flowchart LR
 
 </details>
 
-## 這版有什麼（v1.3.0）
+## 這版有什麼（v1.3.1）
 
+- **v1.3.1**：工程量測多一條規則，用在「拿人的眼睛或喜好當量尺」的比較：問題用當事人自己的話，大量製作前先請他答五組左右（其中一組重複），他覺得沒差的差異就不再交給模型評。程式沒有變。
 - **v1.3.0 新增**：
   - [自我對帳清單](reference-impl/references/writing-norms/self-consistency.md)：一份有數字、圖或引用的內容，送出前或拿別人的數據當基準前，請沒寫過它的讀者對一次：前後對不對得上、和原文對不對得上，分七種問題。顧問的投稿清單、接手資料的步驟、文獻員寫成檔案的報告都指向它。沒有程式強制。
   - 引用查核多了一道「支撐審查」(`supportcheck.py`)：讓沒寫過主張的讀者，逐條看引用的段落撐不撐得住主張。`citecheck.py` 也會抓「數字對、單位錯」。

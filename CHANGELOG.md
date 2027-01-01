@@ -3,6 +3,17 @@
 All notable changes to this repository. Versions follow semantic versioning: minor = new capability,
 patch = fix. Format after Keep a Changelog.
 
+## [1.3.1] - 2027-01-02
+
+One method rule added; every program is that of v1.3.0. New declared edit E34.
+
+### Changed
+
+- `engineering-measurement.md`, run discipline: a row for measurements whose instrument is a person's eye or taste.
+  The question is that person's own complaint, in their words; they answer about five pairs, one of them repeated,
+  before pages are made in bulk; a difference they call meaningless, answer differently on the repeat, or answer
+  against a model judge is not handed to a model judge. It is a written procedure; no tool enforces it.
+
 ## [1.3.0] - 2027-01-01
 
 New capability, refreshed from the origin (commit `1f4715b393`, 2027-01-01): 24 of the 102 files shipped in

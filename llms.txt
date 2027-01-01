@@ -2,7 +2,7 @@
 
 > Two Claude Code skills that work as a pair: scientific-research-guide, a research-methodology advisor that locates the user's research stage on a 7-tier framework and recommends the next step through five gates, and literature-search-extract, the literature search-and-extraction service it delegates to, where every load-bearing claim goes into an evidence ledger and verify/citecheck.py checks that the quoted span is verbatim in the retrieved text and that the claim's numbers are in the span. Ships with a PreToolUse hook that enforces a publisher host-access policy (no agent retrieval from hosts whose terms ban it; an anti-bot challenge is handed to the user), an API-key read guard, and the tools for adding domain profiles (none ship). Tested on Windows 11 and Python 3.12.
 
-Start at AGENTS.md. Pin a release tag, not main (current: https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.3.0, the same tag the README install prompt names). No API key is needed. The gates catch a careless agent, not a deliberately evasive one (docs/EVIDENCE.md). Code MIT, documentation CC BY 4.0.
+Start at AGENTS.md. Pin a release tag, not main (current: https://github.com/WizerdBaChe/research-advisor-kit/tree/v1.3.1, the same tag the README install prompt names). No API key is needed. The gates catch a careless agent, not a deliberately evasive one (docs/EVIDENCE.md). Code MIT, documentation CC BY 4.0.
 
 ## Read-only route (no command execution)
 
@@ -21,7 +21,7 @@ Start at AGENTS.md. Pin a release tag, not main (current: https://github.com/Wiz
 ## Run
 
 - [verify/run_controls.py](verify/run_controls.py): `python -X utf8 verify/run_controls.py <new-empty-dir>`; two-sided controls, every line must end in `-> ok`
-- [verify/host.toml](verify/host.toml): the machine-roots file a fresh clone runs with (set HK_HOST_TOML); the recorded fresh-clone runs used the build machine's packages (no minimal-venv run at v1.3.0)
+- [verify/host.toml](verify/host.toml): the machine-roots file a fresh clone runs with (set HK_HOST_TOML); the recorded fresh-clone runs used the build machine's packages (no minimal-venv run at v1.3.1)
 - Policy caveat: the patents.google.com row's `owner_tool` is a placeholder for an origin tool that is not shipped; ask your user to point it at their own tool or delete it (AGENTS.md "Adaptation rules"); `row_admission` is the origin owner's ruling, not the reader's
 
 ## Reference implementation

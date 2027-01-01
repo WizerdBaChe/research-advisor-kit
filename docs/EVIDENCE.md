@@ -1,9 +1,11 @@
 # 證據（EVIDENCE）
 
 這份說明這次發版實際量了什麼、每條方法規則從哪來、哪些由程式強制、哪些不宣稱。
-行號以 v1.3.0 的 `reference-impl/` 為準，每次發版重新核對（發版步驟 2）。
+行號以 v1.3.1 的 `reference-impl/` 為準，每次發版重新核對（發版步驟 2）。
 
-## 實測（v1.3.0）
+## 實測（v1.3.1）
+
+v1.3.1 只改一份方法文件，程式和 v1.3.0 相同：20 項控制在全新 clone、空家目錄重跑一次（`verify/controls_run.txt`）；封鎖套件的三次沿用 v1.3.0 的紀錄，沒有重跑。
 
 環境：Windows 11、Python 3.12.7、pytest 9.1.1、PyMuPDF 1.26.7、`idutils` 1.7.0 與 `jsonschema` 4.26.0（K1e、K1h、K2 會用到；`verify/requirements.txt`）。
 以上皆為 `verify/controls_run.txt` 環境行印出的版本；授權見 `THIRD_PARTY_NOTICES.md`。
