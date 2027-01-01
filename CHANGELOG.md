@@ -9,7 +9,7 @@ One method rule added; every program is that of v1.3.0. New declared edit E34.
 
 ### Changed
 
-- `engineering-measurement.md`, run discipline: a row for measurements whose instrument is a person's eye or taste.
+- `engineering-measurement.md`, the one-page preregistration (§1): a row for measurements whose instrument is a person's eye or taste.
   The question is that person's own complaint, in their words; they answer about five pairs, one of them repeated,
   before pages are made in bulk; a difference they call meaningless, answer differently on the repeat, or answer
   against a model judge is not handed to a model judge. It is a written procedure; no tool enforces it.

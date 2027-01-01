@@ -159,7 +159,7 @@ flowchart LR
 
 ## What's in this version (v1.3.1)
 
-- **v1.3.1:** one more rule for engineering measurements, for comparisons where a person's eye or taste is the ruler: ask in that person's own words, have them answer about five pairs (one repeated) before making pages in bulk, and do not hand a difference they call meaningless to a model judge. No program changed.
+- **v1.3.1:** one more rule for engineering measurements, for comparisons where a person's eye or taste is the ruler: ask in that person's own words, have them answer about five pairs (one repeated) before making pages in bulk, and do not hand a model judge a difference they call meaningless, answer differently on the repeat, or answer against the model. No program changed.
 - **New in v1.3.0:**
   - [Self-consistency read](reference-impl/references/writing-norms/self-consistency.md): for anything with numbers, figures or citations, before it leaves or before someone else's data becomes your baseline, a reader who did not write it checks that it agrees with itself and with what it cites, in seven kinds of question. The advisor's submission checklist, the data takeover step and the librarian's file reports point to it. No tool enforces it.
   - A support reading (`supportcheck.py`): a reader who wrote none of the claims judges whether each cited passage carries its claim. `citecheck.py` also catches a right number with a wrong unit.

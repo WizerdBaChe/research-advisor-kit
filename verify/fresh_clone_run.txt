@@ -1,3 +1,6 @@
+# v1.3.1, 2027-01-02: fresh clone of main at fba238a under an EMPTY home, nothing blocked: 20/20 controls ok, 2 undetermined;
+# the output is verify/controls_run.txt. The blocked runs were not repeated (one method document changed, no program). Below: v1.3.0.
+
 # fresh clone of main at 9e86b50, 2027-01-01, run under an EMPTY home: HOME, USERPROFILE and CLAUDE_CONFIG_DIR pointed at a new empty folder
 # python: the build machine's Python with ITS site-packages, NOT a minimal venv (building one needs pip downloads). The 'nothing blocked' run therefore had PyMuPDF and PyYAML installed. No pip freeze is part of this record.
 # blocked runs: _control/_lib/block_imports.py --venv: a throwaway venv WITH --system-site-packages whose own site-packages raises ModuleNotFoundError for the named modules, which python -I children also read; --probe prints one row per name for the parent and one '(-I child)' row, all of which must read BLOCKED
